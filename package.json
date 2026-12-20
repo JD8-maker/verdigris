@@ -1,0 +1,20 @@
+{
+  "name": "verdigris-vr",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "VERDIGRIS - an original post-collapse VR survival roguelike for Meta Quest 2 / 3 (WebXR)",
+  "scripts": {
+    "start": "node server/server.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "selfsigned": "^5.5.0",
+    "three": "^0.187.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "iwer": "^2.9.2",
+    "puppeteer-core": "^26.3.0"
+  }
+}

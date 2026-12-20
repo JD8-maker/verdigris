@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Verdigris</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg">
+<meta name="theme-color" content="#1b1d1a">
+<style>
+  html, body { margin: 0; height: 100%; background: #111210; overflow: hidden; font-family: Barlow, "Segoe UI", system-ui, sans-serif; color: #e8e2cf; }
+  canvas { display: block; }
+  #overlay { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, rgba(40,44,36,.82), rgba(10,11,9,.96)); z-index: 5; }
+  #overlay.hidden, #overlay.playing { display: none; }
+  .card { max-width: 560px; padding: 36px 40px; border: 1px solid #4a4a3c; background: #1b1d1a; border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  h1 { margin: 0 0 4px; font-size: 52px; letter-spacing: .12em; color: #d9a441; font-weight: 800; }
+  .tag { margin: 0 0 22px; color: #9a9682; font-size: 17px; line-height: 1.5; }
+  button { font: inherit; font-size: 19px; font-weight: 600; padding: 14px 22px; border-radius: 10px; border: 2px solid #4a4a3c; background: #2a2b25; color: #e8e2cf; cursor: pointer; margin: 6px 8px 6px 0; }
+  button:hover:not(:disabled) { border-color: #d9a441; }
+  button.primary { background: #d9a441; color: #1b1d1a; border-color: #d9a441; }
+  button:disabled { opacity: .45; cursor: default; }
+  .keys { margin-top: 18px; font-size: 14px; color: #9a9682; line-height: 1.7; }
+  .note { margin-top: 12px; font-size: 14px; color: #c8553d; min-height: 1em; }
+  #cross { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(232,226,207,.7); z-index: 4; pointer-events: none; display: none; }
+  body.locked #cross { display: block; }
+  body.aimui #cross { width: 12px; height: 12px; margin: -6px 0 0 -6px; background: transparent; border: 2px solid #d9a441; }
+  #cross.hit { animation: hit .18s; } #cross.head { animation: head .25s; }
+  @keyframes hit { 0% { box-shadow: 0 0 0 6px rgba(232,226,207,.8); } 100% { box-shadow: 0 0 0 0 transparent; } }
+  @keyframes head { 0% { box-shadow: 0 0 0 9px rgba(200,85,61,.9); } 100% { box-shadow: 0 0 0 0 transparent; } }
+  #loading { position: fixed; bottom: 18px; left: 22px; color: #9a9682; font-size: 14px; z-index: 6; }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
+</head>
+<body>
+<div id="cross"></div>
+<div id="overlay">
+  <div class="card">
+    <h1>VERDIGRIS</h1>
+    <p class="tag">The green came through the walls first. Scavenge, hide, and fight your way through a county gone quiet. Every run starts in the Lantern.</p>
+    <button id="vr" class="primary" disabled>Checking for VR…</button>
+    <button id="desk">Play on this screen</button>
+    <div class="note" id="note"></div>
+    <div class="keys">Desktop: WASD move · mouse look · Shift sprint · C crouch · Space vault · E use / search / open · 1 2 3 weapons · 4 pouch item · Q next item · Left click fire / swing / throw (hold to throw harder) · R reload · F flashlight · G ability · Tab craft · Esc pause</div>
+  </div>
+</div>
+<div id="loading">Loading…</div>
+<script type="module">
+import { Game } from './src/client/game.js';
+import { audio } from './src/client/audio.js';
+const game = window.game = new Game();
+const overlay = document.getElementById('overlay'), vr = document.getElementById('vr'), desk = document.getElementById('desk'), note = document.getElementById('note');
+game.boot().then(() => document.getElementById('loading').remove()).catch((e) => { document.getElementById('loading').textContent = 'Failed to start: ' + e.message; console.error(e); });
+if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then((ok) => { vr.disabled = !ok; vr.textContent = ok ? 'Enter VR' : 'VR not available here'; if (!ok && !isSecureContext) note.textContent = 'VR needs HTTPS. On a Quest, open the https:// address the server prints.'; }).catch(() => { vr.textContent = 'VR not available here'; });
+else { vr.textContent = 'VR not available here'; if (!isSecureContext) note.textContent = 'VR needs HTTPS. On a Quest, open the https:// address the server prints.'; }
+vr.onclick = async () => { audio.init(); try { const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] }); await game.renderer.xr.setSession(s); } catch (e) { note.textContent = 'Could not start VR: ' + e.message; } };
+desk.onclick = () => { audio.init(); overlay.classList.add('playing'); game.player.wantLock = true; game.renderer.domElement.requestPointerLock?.(); };
+document.addEventListener('pointerlockchange', () => document.body.classList.toggle('locked', !!document.pointerLockElement));
+</script>
+</body>
+</html>
