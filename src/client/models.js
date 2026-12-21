@@ -4,6 +4,7 @@
 // are deformed by an original copper-green growth ("verdigris"). Nothing here is copied art.
 import * as THREE from 'three';
 import { RNG } from '../core/rng.js';
+import { itemMesh, litMat } from './art.js';
 const col = (c) => new THREE.Color(c);
 const hexMix = (a, b, k) => col(a).lerp(col(b), k);
 
@@ -115,7 +116,7 @@ export function buildCharacter(spec) {
   for (const e of spec.extras || []) EXTRAS[e]?.(sb, P, spec, rng);
   if (inf) infect(sb, P, spec, rng, inf);
   const geo = sb.build(); const bones = BONES.map((n) => new THREE.Bone()); bones.forEach((b, i) => { b.name = BONES[i]; const pp = PARENT[BONES[i]], r = P[BONES[i]]; if (pp) { const q = P[pp]; b.position.set(r[0] - q[0], r[1] - q[1], r[2] - q[2]); bones[B[pp]].add(b); } else b.position.set(...r); });
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), mesh = new THREE.SkinnedMesh(geo, mat), skel = new THREE.Skeleton(bones); mesh.add(bones[0]); mesh.bind(skel); mesh.frustumCulled = false;
+  const mat = litMat(new THREE.MeshLambertMaterial({ vertexColors: true })), mesh = new THREE.SkinnedMesh(geo, mat), skel = new THREE.Skeleton(bones); mesh.add(bones[0]); mesh.bind(skel); mesh.frustumCulled = false;
   mesh.userData.rig = { bones: Object.fromEntries(BONES.map((n, i) => [n, bones[i]])), rest: Object.fromEntries(BONES.map((n, i) => [n, bones[i].quaternion.clone()])), height: build.height, hunch: spec.hunch || 0, infected: inf, phase: rng.next() * 10, twitch: spec.twitch || (inf ? .6 : 0) };
   return mesh;
 }
@@ -212,87 +213,15 @@ export function animate(mesh, anim, spd, dt, t) {
   void h;
 }
 
-// ---------------- first-person hands with finger curl ----------------
-export function buildVRHand(side, skinHex = '#c59a7c', glove = '#3a352e') {
-  const s = side === 'left' ? 1 : -1, g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ vertexColors: true }), skin = col(skinHex), gl = col(glove);
-  const paint = (geo, c) => { const n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); geo.computeVertexNormals(); return geo; };
-  const palm = loft([[0, .04, .016], [.05, .043, .018], [.09, .041, .016]], 12, true, true); palm.rotateX(-Math.PI / 2); const wrist = loft([[-.07, .03, .026], [0, .035, .02]], 12, true, false); wrist.rotateX(-Math.PI / 2);
-  g.add(new THREE.Mesh(paint(palm, gl), mat), new THREE.Mesh(paint(wrist, skin), mat)); const fingers = [];
-  for (let f = 0; f < 4; f++) { const root = new THREE.Group(); root.position.set((-.028 + f * .0185) * s, 0, -.09); g.add(root); let parent = root; const segs = []; const L = [.026, .029, .027, .022][f]; for (let k = 0; k < 3; k++) { const j = new THREE.Group(); if (k) j.position.z = -L * (1 - k * .12); parent.add(j); const geo = loft([[0, .0095 - k * .001, .0085 - k * .001], [L * (1 - k * .15), .0085 - k * .001, .0078 - k * .001]], 8, true, true); geo.rotateX(-Math.PI / 2); j.add(new THREE.Mesh(paint(geo, k === 2 ? skin : gl), mat)); segs.push(j); parent = j; } fingers.push(segs); }
-  const th = new THREE.Group(); th.position.set(.04 * s, 0, -.03); th.rotation.y = s * .8; g.add(th); const tg = loft([[0, .011, .01], [.04, .0095, .009]], 8, true, true); tg.rotateX(-Math.PI / 2); th.add(new THREE.Mesh(paint(tg, gl), mat)); const tj = new THREE.Group(); tj.position.z = -.04; th.add(tj); const tg2 = loft([[0, .009, .0085], [.028, .008, .0075]], 8, true, true); tg2.rotateX(-Math.PI / 2); tj.add(new THREE.Mesh(paint(tg2, skin), mat));
-  g.userData.setGrip = (grip, trig, point = false) => { fingers.forEach((segs, f) => { const k = f === 0 ? (point ? 0 : trig) : grip; segs.forEach((j, i) => { j.rotation.x = -k * [1.1, 1.25, .9][i]; }); }); th.rotation.x = -grip * .5; tj.rotation.x = -grip * .6; };
-  g.userData.setGrip(.15, .1); g.rotation.x = -.35; const wrap = new THREE.Group(); wrap.add(g); wrap.userData.setGrip = g.userData.setGrip; return wrap;
-}
-
-// ---------------- static props, equipment, pickups ----------------
-function parts(list) { // [geometry, color] -> merged non-skinned geometry with vertex colours
-  const geos = list.map(([geo, c]) => { if (!geo.index) toIndexed(geo); geo.computeVertexNormals(); const n = geo.attributes.position.count, a = new Float32Array(n * 3), k = col(c); for (let i = 0; i < n; i++) { a[i * 3] = k.r; a[i * 3 + 1] = k.g; a[i * 3 + 2] = k.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); for (const name of Object.keys(geo.attributes)) if (!['position', 'normal', 'color'].includes(name)) geo.deleteAttribute(name); return geo; });
-  return mergeIndexed(geos);
-}
-const bx = (w, h, d, x = 0, y = 0, z = 0, ry = 0) => moved(new THREE.BoxGeometry(w, h, d), x, y + h / 2, z, 1, 1, 1, ry);
-const cy = (r, h, x = 0, y = 0, z = 0, seg = 10, r2 = r) => moved(new THREE.CylinderGeometry(r2, r, h, seg), x, y + h / 2, z);
-export function propGeometry(type, def) {
-  const w = def.w, d = def.d, h = def.h, r = new RNG(type.length * 13);
-  const wood = '#6b4e34', dk = '#3f3328', metal = '#6c7072', cloth = r.pick(['#5a4f44', '#4c5560', '#6a5240']);
-  const L = {
-    couch: [[bx(w, .42, d), cloth], [bx(w, .45, .2, 0, .42, -d / 2 + .1), cloth], [bx(.18, .25, d, -w / 2 + .09, .42), cloth], [bx(.18, .25, d, w / 2 - .09, .42), cloth]],
-    bed: [[bx(w, .3, d), wood], [bx(w - .06, .18, d - .06, 0, .3), '#b8b0a0'], [bx(w, .7, .06, 0, 0, -d / 2 + .03), wood], [bx(w * .4, .1, .3, 0, .48, -d / 2 + .25), '#d8d0c0']], bed2: [[bx(w, .35, d), metal], [bx(w - .05, .15, d - .05, 0, .35), '#c8c4b8']],
-    table: [[bx(w, .05, d, 0, h - .05), wood], ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => [bx(.06, h - .05, .06, a * (w / 2 - .06), 0, b * (d / 2 - .06)), dk])],
-    desk: [[bx(w, .05, d, 0, h - .05), wood], [bx(.4, h - .05, d - .04, w / 2 - .22), dk], [bx(.06, h - .05, d - .04, -w / 2 + .05), dk], [bx(.36, .02, .01, w / 2 - .22, h - .25, d / 2 - .015), '#a08a60']],
-    chair: [[bx(w, .05, d, 0, .45), wood], [bx(w, .45, .05, 0, .45, -d / 2 + .03), wood], ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => [bx(.04, .45, .04, a * (w / 2 - .04), 0, b * (d / 2 - .04)), dk])],
-    dresser: [[bx(w, h, d), wood], [bx(w - .1, .02, .02, 0, h * .3, d / 2), dk], [bx(w - .1, .02, .02, 0, h * .65, d / 2), dk]], cabinet: [[bx(w, h, d), '#7a6a52'], [bx(.02, h - .2, .02, 0, .1, d / 2), dk]],
-    fridge: [[bx(w, h, d), '#c8c6bc'], [bx(.04, .5, .04, w / 2 - .1, 1, d / 2), '#888']], counter: [[bx(w, h - .04, d), '#8a7a62'], [bx(w + .02, .04, d + .02, 0, h - .04), '#bdb5a5']],
-    shelf: [[bx(w, .04, d, 0, .1), metal], [bx(w, .04, d, 0, .7), metal], [bx(w, .04, d, 0, 1.3), metal], [bx(w, .04, d, 0, 1.95), metal], [bx(.04, h, .04, -w / 2, 0, -d / 2 + .02), metal], [bx(.04, h, .04, w / 2, 0, -d / 2 + .02), metal], [bx(.04, h, .04, -w / 2, 0, d / 2 - .02), metal], [bx(.04, h, .04, w / 2, 0, d / 2 - .02), metal], [bx(.3, .25, .3, -.4, .14), '#8a6a3a'], [bx(.25, .3, .25, .3, .74), '#5a6a4a'], [bx(.35, .2, .3, 0, 1.34), '#7a5a4a']],
-    locker: [[bx(w, h, d), '#5a6a72'], [bx(.01, h - .1, .01, 0, .05, d / 2), '#3a4448']], medcab: [[bx(w, h * .5, d, 0, h * .5), '#d8d4ca'], [bx(.18, .04, .01, 0, h * .78, d / 2), '#b03a30'], [bx(.04, .18, .01, 0, h * .72, d / 2), '#b03a30']],
-    toolbox: [[bx(w, h * .6, d), '#8a2e24'], [bx(w, .04, d, 0, h * .6), '#5a5a5a'], [bx(w * .8, h * .3, d * .3, 0, h * .65, -.1), metal]], crate: [[bx(w, h, d), '#7a5a38'], [bx(w + .02, .08, d + .02, 0, h * .2), '#5a4028'], [bx(w + .02, .08, d + .02, 0, h * .75), '#5a4028']],
-    pallet: [[bx(w, .14, d), '#8a7050'], [bx(w * .9, h - .14, d * .9, 0, .14), '#5c6a50']], barrel: [[cy(.3, h, 0, 0, 0, 12), '#3a5a6a'], [cy(.31, .04, 0, h * .3, 0, 12), '#2a3a44'], [cy(.31, .04, 0, h * .7, 0, 12), '#2a3a44']],
-    container: [[bx(w, h, d), r.pick(['#7a3a2a', '#2a5a6a', '#5a6a3a'])], [bx(w + .02, .08, d + .02, 0, h - .08), '#333']],
-    car: [[bx(1.45, .55, 2.95, 0, .3, .75), '#5a6470'], [bx(1.3, .5, 1.5, 0, .85, .55), '#4a525c'], [bx(1.22, .4, 1.4, 0, .9, .55), '#2a3238'], ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => [cy(.3, .2, a * .7, 0, .75 + b * 1.0, 10), '#1a1a1a'].map((q, i) => (i === 0 ? q.rotateZ(Math.PI / 2).translate(0, .3, 0) : q)))], carBody: [[bx(.01, .01, .01), '#000']],
-    tree: [[cy(.16, 3, 0, 0, 0, 7, .1), '#4a3a2a'], [moved(blob(1.3, 1, 11, .25), 0, 3.6, 0), '#3e5a32'], [moved(blob(1, 1, 12, .25), .5, 4.6, .2), '#4a6a3a'], [moved(blob(.8, 1, 13, .3), -.4, 5.2, -.3), '#36502c']],
-    bush: [[moved(blob(.6, 1, 21, .3), 0, .45, 0, 1, .8, 1), '#3e5a34'], [moved(blob(.4, 1, 22, .3), .3, .7, .1), '#4c6a3c']], log: [[cy(.24, 1.45, 0, 0, 0, 8).rotateZ(Math.PI / 2).translate(0, .24, 0), '#5a4430']], rock: [[moved(blob(.65, 1, 31, .3), 0, .4, 0, 1, .7, 1), '#7a7870']],
-    machine: [[bx(w, h * .7, d), '#5a6a5a'], [bx(w * .6, h * .3, d * .6, 0, h * .7), '#4a5a4a'], [cy(.15, .4, w / 3, h * .7, 0), '#777']], tank: [[cy(.68, h, 0, 0, 0, 14), '#8a8a80'], [cy(.7, .05, 0, h * .5, 0, 14), '#5a5a50']],
-    console: [[bx(w, h, d), '#4a5458'], [bx(w * .8, .3, .02, 0, h * .55, d / 2), '#1a3a3a']], labtable: [[bx(w, h - .04, d), '#d0ccc0'], [bx(w, .04, d, 0, h - .04), '#2a2a2a'], [cy(.05, .2, -.3, h, 0), '#9ab8b0'], [cy(.04, .15, .2, h, .1), '#b0a080']],
-    rubble: [[moved(blob(.6, 1, 41, .4), 0, .35, 0, 1.1, .6, 1), '#7a746a'], [bx(.8, .1, .2, .2, .4, .1, .5), '#5a4a3a'], [moved(blob(.35, 0, 42, .4), -.4, .2, .3), '#6a645a']],
-    growth: [[moved(blob(.6, 2, 51, .35), 0, .5, 0, 1, 1.1, 1), '#2e6b58'], [moved(blob(.4, 1, 52, .4), .3, 1.1, .2), '#5aa88a'], [moved(blob(.3, 1, 53, .4), -.3, .9, -.2), '#a8743a'], [moved(blob(.25, 1, 54, .4), .1, 1.4, -.1), '#3f8f78']],
-    tumor: [[moved(blob(.5, 2, 61, .3), 0, .35, 0, 1.2, .7, 1.2), '#3f6a52'], [moved(blob(.25, 1, 62, .3), .3, .6, 0), '#8aa860']], pillar: [[bx(w, h, d), '#7a7468']],
-    bleacher: [[bx(w, .2, d, 0, 0, d / 4), '#6a5a42'], [bx(w, .45, d / 2, 0, 0, -d / 4), '#6a5a42']], bench: [[bx(w, .06, d, 0, .4), wood], [bx(.06, .4, d, -w / 2 + .1), dk], [bx(.06, .4, d, w / 2 - .1), dk]], lamp: [[cy(.05, h, 0, 0, 0, 6), '#3a3a3a']],
-    ladder: [[bx(.05, h, .05, -.25), '#7a7a70'], [bx(.05, h, .05, .25), '#7a7a70'], ...Array.from({ length: 10 }, (_, k) => [bx(.5, .04, .04, 0, .2 + k * .3), '#8a8a80'])], sign: [[bx(.08, h, .08), '#5a5a5a'], [bx(w, .7, .04, 0, h - .75, .06), '#2a5a3a']], generator: [[bx(w, h * .8, d), '#a8742a'], [cy(.12, .2, .3, h * .8, 0), '#444'], [bx(w * .3, .1, .04, -.2, h * .5, d / 2), '#222']],
-    workbench: [[bx(w, .08, d, 0, .87), '#7a5a38'], [bx(w, .8, d * .9, 0, 0), '#4a3a28'], [bx(.3, .15, .2, -.4, .95), '#8a2e24'], [bx(.5, .5, .04, .2, .95, -d / 2 + .05), '#5a4a38']], upgrader: [[bx(w, .9, d), '#4a5052'], [bx(w, .08, d, 0, .9), '#6a6e70'], [cy(.12, .25, -.4, .98, 0), '#777'], [bx(.3, .3, .3, .35, .98), '#3a4448']],
-    board: [[bx(w, h, .06, 0, .3), '#6a5236']], switchbox: [[bx(w, .6, d, 0, .9), '#5a6a5a']], swing: [[bx(.08, 2, .08, -.7), '#5a5a5a'], [bx(.08, 2, .08, .7), '#5a5a5a'], [bx(1.5, .08, .08, 0, 2), '#5a5a5a'], [bx(.5, .04, .2, 0, .5), '#6a4a2a']], pump: [[cy(.3, h, 0, 0, 0, 10), '#4a6a7a'], [bx(.8, .2, .2, 0, h * .7), '#3a5a6a']],
-  };
-  return parts(L[type] || [[bx(w, h, d), '#777']]);
-}
-export function lampGeometry() { const g = new THREE.SphereGeometry(.09, 8, 6); return g; }
-// Equipment: each piece has its own silhouette. Grip at origin, barrel toward -z.
-export function equipModel(id) {
-  const M = {
-    popper: [[bx(.035, .11, .05, 0, -.11, .01), '#3a3430'], [bx(.045, .06, .2, 0, -.01, -.06), '#5c5f58'], ...[0, 1, 2].map((k) => [cy(.026, .012, 0, 0, -.12 - k * .025, 10).rotateX(Math.PI / 2).translate(0, .02, 0), '#b07a3c']), [bx(.012, .02, .02, 0, .05, -.15), '#222']],
-    ratchet: [[bx(.04, .11, .05, 0, -.11, .01), '#3a3430'], [bx(.05, .065, .24, 0, -.01, -.08), '#7a5a38'], [cy(.05, .05, 0, -.05, -.04, 12).rotateZ(Math.PI / 2), '#5a5a52']],
-    longwire: [[bx(.04, .1, .05, 0, -.1, .02), '#3a3430'], [bx(.05, .06, .7, 0, -.01, -.25), '#4a5a4c'], [bx(.6, .02, .03, 0, .02, -.52), '#2a2a2a'], [cy(.03, .06, 0, .04, -.1, 10).rotateZ(Math.PI / 2), '#b07a3c'], [bx(.05, .07, .22, 0, -.02, .18), '#5a4630']],
-    scatterbox: [[bx(.04, .1, .05, 0, -.1, .02), '#3a3430'], [bx(.08, .08, .38, 0, -.02, -.12), '#6a4a34'], [cy(.06, .08, 0, -.02, -.34, 12, .04).rotateX(Math.PI / 2).translate(0, .02, 0), '#8a8a80'], [bx(.05, .07, .2, 0, -.03, .18), '#4a3a2a']],
-    bulwark: [[moved(new THREE.CylinderGeometry(.38, .38, .025, 8), 0, 0, -.05, 1, 1, 1, 0, Math.PI / 2, Math.PI / 8), '#c8a32a'], [bx(.4, .1, .03, 0, -.05, -.03), '#2a2a2a']],
-    prybar: [[bx(.03, .03, .75, 0, -.015, -.3), '#5f6b70'], [bx(.03, .1, .03, 0, -.015, -.67), '#5f6b70'], [bx(.035, .035, .15, 0, -.02, .04), '#2a2522']],
-    shears: [[bx(.03, .03, .2, 0, -.015, .02), '#3a5a3a'], [bx(.02, .015, .32, .012, -.008, -.24), '#9aa4a0'], [bx(.02, .015, .3, -.012, -.008, -.23), '#8a948f']],
-    bandage: [[cy(.035, .07, 0, -.035, 0, 12).rotateZ(Math.PI / 2), '#ddd4c0']], tonic: [[cy(.03, .1, 0, -.05, 0, 10), '#6a8a3a'], [cy(.012, .03, 0, .05, 0, 8), '#3a2a1a']],
-    chirper: [[bx(.06, .04, .08, 0, -.02, 0), '#5a7a8a'], [cy(.004, .1, .02, .02, 0, 5), '#222']], flash: [[cy(.04, .11, 0, -.05, 0, 10), '#d8d8c0'], [cy(.03, .02, 0, .06, 0, 10), '#888']], ember: [[cy(.04, .12, 0, -.06, 0, 10), '#8a3a1a'], [cy(.015, .05, 0, .06, 0, 6), '#d8c8a0']],
-    snare: [[cy(.05, .04, 0, -.02, 0, 12), '#6a6a5a'], [cy(.02, .05, 0, .0, 0, 8), '#b07a3c']], beacon: [[cy(.04, .14, 0, -.07, 0, 10), '#3a5a5a'], [moved(blob(.03, 1, 7, 0), 0, .08, 0), '#7fd8c0']],
-    bottle: [[cy(.035, .18, 0, -.09, 0, 10), '#4a6a3a'], [cy(.013, .08, 0, .09, 0, 8), '#4a6a3a']], brick: [[bx(.2, .065, .1, 0, -.03, 0), '#8a4b36']], can: [[cy(.035, .11, 0, -.055, 0, 10), '#9aa0a0']], pipe: [[cy(.022, .45, 0, -.225, 0, 8), '#6a6a64']], jar: [[cy(.06, .14, 0, -.07, 0, 12), '#8a7a5a'], [cy(.062, .02, 0, .07, 0, 12), '#555']],
-    doc: [[bx(.21, .002, .28, 0, 0, 0), '#e8e0c8']], key: [[bx(.02, .005, .07, 0, 0, 0), '#b8a050'], [cy(.02, .006, 0, 0, .04, 8), '#b8a050']], case: [[bx(.4, .3, .14, 0, 0, 0), '#c8a32a'], [bx(.14, .04, .03, 0, .3, 0), '#333']],
-  };
-  return parts(M[id] || [[bx(.1, .1, .1), '#888']]);
-}
-const RES_LOOK = { fabric: [[bx(.22, .06, .16), '#c9b28a'], [bx(.2, .04, .14, 0, .06), '#a08a6a']], scrap: [[cy(.08, .03, 0, 0, 0, 7), '#a7adb0'], [bx(.18, .02, .04, .02, .03), '#8a9094']], medical: [[bx(.18, .1, .12), '#e8e4dc'], [bx(.1, .002, .03, 0, .1, 0), '#c03030'], [bx(.03, .002, .1, 0, .1, 0), '#c03030']], electronics: [[bx(.16, .015, .12), '#2a6a3a'], [bx(.04, .02, .04, .03, .015), '#222'], [bx(.03, .01, .02, -.04, .015), '#b07a3c']], materials: [[bx(.3, .03, .08), '#b98f5c'], [bx(.3, .03, .08, 0, .03, .02), '#a07a4a']], chemicals: [[cy(.05, .16, 0, 0, 0, 10), '#a6c95a'], [cy(.02, .03, 0, .16, 0, 6), '#333']], slugs: [[bx(.1, .06, .07), '#6a7a5a'], [bx(.1, .002, .07, 0, .06), '#b07a3c']], bolts: [[bx(.22, .04, .05), '#4a5a4c']], scatter: [[bx(.1, .07, .08), '#7a3a2a']], parts: [[moved(blob(.07, 1, 3, .2), 0, .06, 0), '#6a6a6a'], [cy(.02, .03, .05, .1, 0, 6), '#b07a3c']], insight: [[cy(.025, .12, 0, 0, 0, 8), '#7fd8c0'], [cy(.012, .03, 0, .12, 0, 6), '#555']], equip: [[bx(.45, .2, .3), '#4a5a4a'], [bx(.46, .03, .31, 0, .1), '#c8a32a']], bandage: null, tonic: null };
-export function pickupModel(kind, sub) { if (kind === 'throw') return equipModel(sub); if (kind === 'doc' || kind === 'key' || kind === 'case') return equipModel(kind); if (RES_LOOK[kind]) return parts(RES_LOOK[kind]); return equipModel(kind); }
-export { parts, bx, cy, blob };
-
 // ---------------- actor entry points: realistic bodies when loaded, built-in bodies otherwise ----------------
 import { humansReady, makeHuman, animateHuman, loadHumans } from './humans.js';
 export { loadHumans, humansReady };
 export function makeActor(spec) { return humansReady() ? makeHuman(spec) : buildCharacter(spec); }
 export function animateActor(m, anim, spd, dt, t) { return m.userData.human ? animateHuman(m, anim, spd, dt, t) : animate(m, anim, spd, dt, t); }
 export { setActorLight } from './humans.js';
-// Mesh wrappers for hand-held items, pickups and thrown objects (the builders return geometry so
-// the world view can instance them).
-const ITEM_MAT = new THREE.MeshLambertMaterial({ vertexColors: true });
-export function equipMesh(id) { const g = equipModel(id); return g.isBufferGeometry ? new THREE.Mesh(g, ITEM_MAT) : g; }
-export function pickupMesh(kind, sub) { const g = pickupModel(kind, sub); return g.isBufferGeometry ? new THREE.Mesh(g, ITEM_MAT) : g; }
+// Hand-held items, pickups and thrown objects all come from the art pipeline.
+export { gearInfo } from './art.js';
+export { buildVRHand, buildForearm } from './hands.js';
+export const equipMesh = (id) => itemMesh(id);
+export const pickupMesh = (kind, sub, n = 1) => itemMesh(kind === 'throw' || kind === 'equip' ? sub : kind, n);
+export { blob };

@@ -49,8 +49,9 @@ import { Game } from './src/client/game.js';
 import { audio } from './src/client/audio.js';
 const game = window.game = new Game();
 const overlay = document.getElementById('overlay'), vr = document.getElementById('vr'), desk = document.getElementById('desk'), note = document.getElementById('note');
-game.boot().then(() => document.getElementById('loading').remove()).catch((e) => { document.getElementById('loading').textContent = 'Failed to start: ' + e.message; console.error(e); });
-if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then((ok) => { vr.disabled = !ok; vr.textContent = ok ? 'Enter VR' : 'VR not available here'; if (!ok && !isSecureContext) note.textContent = 'VR needs HTTPS. On a Quest, open the https:// address the server prints.'; }).catch(() => { vr.textContent = 'VR not available here'; });
+let ready = false, vrOk = false; const gate = () => { vr.disabled = !(ready && vrOk); desk.disabled = !ready; }; gate();
+game.boot().then(() => { ready = true; gate(); document.getElementById('loading').remove(); }).catch((e) => { document.getElementById('loading').textContent = 'Failed to start: ' + e.message; console.error(e); });
+if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then((ok) => { vrOk = ok; gate(); vr.textContent = ok ? 'Enter VR' : 'VR not available here'; if (!ok && !isSecureContext) note.textContent = 'VR needs HTTPS. On a Quest, open the https:// address the server prints.'; }).catch(() => { vr.textContent = 'VR not available here'; });
 else { vr.textContent = 'VR not available here'; if (!isSecureContext) note.textContent = 'VR needs HTTPS. On a Quest, open the https:// address the server prints.'; }
 vr.onclick = async () => { audio.init(); try { const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] }); await game.renderer.xr.setSession(s); } catch (e) { note.textContent = 'Could not start VR: ' + e.message; } };
 desk.onclick = () => { audio.init(); overlay.classList.add('playing'); game.player.wantLock = true; game.renderer.domElement.requestPointerLock?.(); };

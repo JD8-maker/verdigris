@@ -3,29 +3,38 @@ import { GameMap, W, C } from './map.js';
 import { RNG } from '../core/rng.js';
 export const M = { asphalt: 1, grass: 2, concrete: 3, wood: 4, tile: 5, carpet: 6, brick: 7, plaster: 8, siding: 9, paper: 10, metal: 11, dirt: 12, block: 13, lino: 14, moss: 15 };
 
+// What each kind of room holds. `wall` pieces stand against walls, `mid` in the open floor; `must` go in first.
+// `deco` is loose dressing (no collision), `hang` goes on bare wall.
 const FURN = {
-  living: { wall: ['couch', 'shelf', 'cabinet', 'dresser', 'couch', 'lamp'], mid: ['table'], n: 5 },
-  kitchen: { wall: ['counter', 'counter', 'fridge', 'counter', 'cabinet'], mid: ['table'], n: 5 },
-  bedroom: { wall: ['bed', 'dresser', 'cabinet', 'desk'], mid: [], n: 4 },
-  bath: { wall: ['medcab', 'counter'], mid: [], n: 2 },
-  garage: { wall: ['toolbox', 'shelf', 'crate', 'barrel', 'toolbox'], mid: ['car'], n: 5 },
-  shop: { wall: ['shelf', 'shelf', 'counter', 'fridge', 'shelf'], mid: ['shelf', 'shelf'], n: 8 },
-  classroom: { wall: ['shelf', 'cabinet', 'desk'], mid: ['desk', 'desk', 'desk', 'desk', 'desk'], n: 3, noMidLoot: true },
-  office: { wall: ['desk', 'cabinet', 'shelf', 'desk'], mid: ['desk'], n: 5 },
-  storage: { wall: ['shelf', 'crate', 'shelf', 'barrel', 'toolbox'], mid: ['crate', 'pallet'], n: 7 },
-  lab: { wall: ['labtable', 'medcab', 'console', 'cabinet', 'labtable'], mid: ['labtable'], n: 6 },
-  plant: { wall: ['machine', 'tank', 'console', 'generator', 'barrel', 'toolbox'], mid: ['machine'], n: 6 },
-  ward: { wall: ['bed2', 'medcab', 'bed2', 'cabinet'], mid: [], n: 5 },
-  infested: { wall: ['growth', 'bed', 'dresser', 'rubble', 'cabinet', 'growth', 'tumor'], mid: ['tumor'], n: 5 },
-  empty: { wall: ['rubble', 'barrel'], mid: [], n: 1 },
+  living: { must: ['sofa', 'bookcase'], wall: ['couch', 'cabinet', 'nightstand', 'lamp', 'tv', 'dresser'], mid: ['table'], n: 6, deco: ['rug', 'pillow', 'paper', 'chairdown', 'photo', 'bottle'], hang: ['picture', 'picture', 'clock'] },
+  kitchen: { must: ['fridge', 'stove', 'counter'], wall: ['counter', 'cabinet', 'counter', 'trash'], mid: ['table'], n: 6, deco: ['cans', 'bottle', 'can', 'chairdown', 'paper', 'shard'], hang: ['clock'] },
+  bedroom: { must: ['bed', 'nightstand', 'dresser'], wall: ['suitcase', 'cabinet', 'desk', 'lamp', 'boxes'], mid: [], n: 6, deco: ['rug', 'pillow', 'paper', 'photo', 'box'], hang: ['picture', 'picture'] },
+  bath: { must: ['toilet', 'sink', 'medcab'], wall: ['bath'], mid: [], n: 4, deco: ['shard', 'bottle'], hang: [] },
+  garage: { must: ['toolbox', 'shelf'], wall: ['crate', 'barrel', 'boxes', 'toolbox', 'tyre'], mid: ['car'], n: 6, deco: ['tyre', 'bike', 'plank', 'box', 'can'], hang: [] },
+  shop: { must: ['counter', 'shelf'], wall: ['shelf', 'shelf', 'fridge', 'shelf', 'boxes'], mid: ['shelf', 'shelf', 'cart'], n: 8, deco: ['cans', 'can', 'box', 'trash', 'paper', 'bottle', 'can'], hang: ['clock'] },
+  classroom: { must: ['bookcase'], wall: ['cabinet', 'desk', 'shelf', 'boxes'], mid: ['schooldesk', 'schooldesk', 'schooldesk', 'schooldesk', 'schooldesk', 'schooldesk'], n: 3, deco: ['schair', 'schair', 'paper', 'paper', 'paper', 'box'], hang: ['clock', 'picture'] },
+  office: { must: ['desk'], wall: ['cabinet', 'bookcase', 'desk', 'boxes', 'trash'], mid: ['desk'], n: 5, deco: ['paper', 'paper', 'chairdown', 'photo'], hang: ['clock', 'picture'] },
+  storage: { must: ['shelf', 'mcrate'], wall: ['crate', 'shelf', 'barrel', 'boxes', 'locker', 'toolbox'], mid: ['crate', 'pallet'], n: 7, deco: ['box', 'plank', 'can', 'bottle'], hang: [] },
+  lab: { must: ['labtable', 'medcab'], wall: ['console', 'cabinet', 'labtable', 'locker'], mid: ['labtable'], n: 6, deco: ['paper', 'shard', 'box'], hang: ['clock'] },
+  plant: { must: ['machine', 'toolbox'], wall: ['tank', 'console', 'generator', 'barrel', 'locker'], mid: ['machine'], n: 6, deco: ['plank', 'can', 'tyre'], hang: [] },
+  ward: { must: ['medcab', 'bed2'], wall: ['bed2', 'cabinet', 'wheelchair', 'sink'], mid: [], n: 6, deco: ['paper', 'shard', 'pillow', 'box'], hang: ['clock'] },
+  shelter: { must: ['cot', 'cot', 'mcrate'], wall: ['suitcase', 'boxes', 'cot', 'lamp'], mid: [], n: 6, deco: ['cans', 'photo', 'bottle', 'can', 'pillow'], hang: [] },
+  infested: { must: ['growth'], wall: ['bed', 'dresser', 'rubble', 'cabinet', 'growth', 'tumor'], mid: ['tumor'], n: 5, deco: ['plank', 'paper', 'chairdown', 'shard'], hang: ['picture'] },
+  empty: { must: [], wall: ['rubble', 'barrel', 'boxes'], mid: [], n: 2, deco: ['plank', 'paper', 'trash'], hang: [] },
 };
+const deco = (m, id, l, x, z, o = {}) => (m.decor ||= []).push({ id, x, y: l * 3 + (o.y || 0), z, r: o.r || 0, s: o.s || 1, tilt: o.tilt || 0 });
+const DV = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 function furnish(m, l, r, kind, rng) {
   const f = FURN[kind] || FURN.empty, spots = [];
   for (let z = r.z0; z <= r.z1; z++) for (let x = r.x0; x <= r.x1; x++) for (let s = 0; s < 4; s++) if (m.getEdge(l, x, z, s) === W.SOLID) spots.push([x, z, s]);
-  let placed = 0; const area = (r.x1 - r.x0 + 1) * (r.z1 - r.z0 + 1), list = rng.shuffle(f.wall), cap = Math.min(f.n, Math.ceil(area / 2.4));
-  for (const [x, z, s] of rng.shuffle(spots)) { if (placed >= cap) break; if (m.prop(list[placed % list.length], l, x, z, s)) placed++; }
-  if (r.x1 - r.x0 >= 2 && r.z1 - r.z0 >= 2) for (const t of f.mid) m.prop(t, l, rng.int(r.x0 + 1, r.x1 - 1), rng.int(r.z0 + 1, r.z1 - 1), -1, { rot: rng.int(0, 1), noloot: f.noMidLoot });
+  const area = (r.x1 - r.x0 + 1) * (r.z1 - r.z0 + 1), rest = rng.shuffle(f.wall), cap = Math.min(f.n, Math.ceil(area / 2.1)), order = rng.shuffle(spots), used = new Set(); let placed = 0;
+  const put = (t) => { for (const [x, z, s] of order) if (!used.has(x + ':' + z) && m.prop(t, l, x, z, s)) { used.add(x + ':' + z); placed++; return true; } return false; };
+  for (const t of f.must) if (placed < cap) put(t); for (let k = 0; k < rest.length * 2 && placed < cap; k++) put(rest[k % rest.length]);
+  if (r.x1 - r.x0 >= 2 && r.z1 - r.z0 >= 2) for (const t of f.mid) m.prop(t, l, rng.int(r.x0 + 1, r.x1 - 1), rng.int(r.z0 + 1, r.z1 - 1), -1, { rot: t === 'schooldesk' ? 2 : rng.int(0, 1) });
   if (area >= 6 && rng.chance(.5)) m.prop('chair', l, rng.int(r.x0, r.x1), rng.int(r.z0, r.z1), -1);
+  const d = new RNG(m.id + ':' + l + ':' + r.x0 + ':' + r.z0), tall = new Set(m.props.filter((p) => p.l === l && p.h > 1.2).map((p) => p.cx + ':' + p.cz)); // dressing never disturbs the layout above
+  for (const id of f.deco) { if (!d.chance(.62)) continue; const x = d.int(r.x0, r.x1), z = d.int(r.z0, r.z1); if (m.block[m.i(l, x, z)] || m.stair[m.i(l, x, z)] || m.props.some((p) => p.l === l && p.cx === x && p.cz === z)) continue; deco(m, id, l, (x + d.range(.3, .7)) * C, (z + d.range(.3, .7)) * C, { r: d.range(0, 6.28) }); }
+  const bare = d.shuffle(spots).filter(([x, z]) => !tall.has(x + ':' + z)); f.hang.forEach((id, k) => { const q = bare[k * 2]; if (!q || !d.chance(.75)) return; const [x, z, s] = q; deco(m, id, l, (x + .5) * C + DV[s][0] * (C / 2 - .1), (z + .5) * C + DV[s][1] * (C / 2 - .1), { y: id === 'clock' ? 1.75 : d.range(1.3, 1.5), r: -[1, 2, 3, 0][s] * Math.PI / 2, tilt: d.chance(.35) ? d.range(-.35, .35) : 0 }); });
 }
 function lamp(m, l, x, z, color, int = 1, r = 7, flicker = false) { m.lights.push({ x: (x + .5) * C, y: l * 3 + 2.6, z: (z + .5) * C, l, color, int, r, flicker }); }
 
@@ -59,6 +68,7 @@ function building(m, o, rng) {
   for (const dr of o.doors || []) m.door(dr.l ?? l, dr.x, dr.z, dr.s, dr.locked);
   if (hall && !o.noHallDoors) { m.door(l, x + 1, z, 3); m.door(l, x + 1, z1, 1); }
   for (const s of o.stairsDown || []) m.stairs(...s);
+  (m.roofs ||= []).push({ x, z, w, d, l, floors, ext: o.ext || M.siding, gable: !!o.gable });
   for (const r of leaves) {
     furnish(m, r.l, r, r.kind, rng); const cx = (r.x0 + r.x1) >> 1, cz = (r.z0 + r.z1) >> 1;
     if (rng.chance(o.lit ?? .35)) lamp(m, r.l, cx, cz, o.lamp || 0xffb066, 1, 6.5, rng.chance(.3));
@@ -66,7 +76,7 @@ function building(m, o, rng) {
   }
   return leaves;
 }
-const house = (m, x, z, rng, o = {}) => building(m, { x, z, w: 8, d: 8, floors: 2, kinds: [['kitchen', 'living', 'bath', 'living'], ['bedroom', 'bath', 'bedroom', 'bedroom']], name: 'House', ext: rng.pick([M.siding, M.brick]), wall: rng.pick([M.paper, M.plaster]), ...o, doors: [{ x: x + 7, z: z + rng.int(1, 6), s: 0 }, ...(o.doors || [])] }, rng);
+const house = (m, x, z, rng, o = {}) => building(m, { x, z, w: 8, d: 8, floors: 2, gable: true, kinds: [['kitchen', 'living', 'bath', 'living'], ['bedroom', 'bath', 'bedroom', 'bedroom']], name: 'House', ext: rng.pick([M.siding, M.brick]), wall: rng.pick([M.paper, M.plaster]), ...o, doors: [{ x: x + 7, z: z + rng.int(1, 6), s: 0 }, ...(o.doors || [])] }, rng);
 function scatter(m, l, rng, types, n, x0 = 1, z0 = 1, x1 = m.w - 2, z1 = m.d - 2, mats = null) {
   for (let k = 0, t = 0; k < n && t < n * 6; t++) { const x = rng.int(x0, x1), z = rng.int(z0, z1), i = m.i(l, x, z); if (m.indoor[i] || (mats && !mats.includes(m.floor[i]))) continue; if (m.prop(rng.pick(types), l, x, z, -1, { rot: rng.int(0, 3) })) k++; }
 }
@@ -76,9 +86,19 @@ function fence(m, l, x0, z0, x1, z1, gaps = []) {
 }
 const car = (m, l, x, z, v) => { m.prop('car', l, x, z, -1, { rot: v ? 1 : 0 }); m.prop('carBody', l, x + (v ? 0 : 1), z + (v ? 1 : 0), -1, { rot: v ? 1 : 0 }); };
 
-function shops(m, x, z, rng, l = m.ground) {
+function shops(m, x, z, rng, l = m.ground, hand = false) {
   building(m, { l, x, z, w: 6, d: 6, floors: 1, kinds: ['shop'], min: 6, name: 'Corner grocer', ext: M.brick, floor: M.lino, doors: [{ x: x + 2, z: z + 5, s: 1 }, { x: x + 3, z, s: 3 }], win: .6 }, rng);
+  if (hand) return pharmacy(m, x + 6, z, l, rng);
   building(m, { l, x: x + 6, z, w: 5, d: 6, floors: 1, kinds: ['ward', 'storage'], min: 3, name: 'Pharmacy', ext: M.brick, floor: M.tile, doors: [{ x: x + 8, z: z + 5, s: 1 }, { x: x + 6, z: z + 3, s: 2 }], win: .5 }, rng);
+}
+// The pharmacy on Foxglove Row, laid out by hand: a looted front room and a locked store behind it.
+// Two ways in: the key, or the store-room window on the back alley.
+function pharmacy(m, x, z, l, rng) {
+  m.fill(l, x, z, x + 4, z + 5, M.tile, 1, M.plaster, M.brick); m.walls(l, x, z, x + 4, z + 5); for (let k = 0; k < 5; k++) m.setEdge(l, x + k, z + 1, 1, W.SOLID);
+  m.door(l, x + 2, z + 5, 1); m.door(l, x + 1, z + 1, 1, true); m.setEdge(l, x, z + 5, 1, W.WINDOW); m.setEdge(l, x + 4, z + 5, 1, W.WINDOW); m.setEdge(l, x + 4, z + 3, 0, W.WINDOW); m.setEdge(l, x + 3, z, 3, W.WINDOW);
+  m.prop('shelf', l, x + 4, z + 1, 0); m.prop('medcab', l, x, z, 3); m.prop('cabinet', l, x + 4, z, 0); m.prop('mcrate', l, x, z + 1, 2); m.prop('counter', l, x + 3, z + 2, 3); m.prop('counter', l, x + 4, z + 2, 3); m.prop('shelf', l, x, z + 3, 2); m.prop('shelf', l, x, z + 4, 2); m.prop('wheelchair', l, x + 3, z + 4, -1, { rot: 1 }); m.prop('medcab', l, x + 4, z + 4, 0);
+  for (const [id, a, b, r] of [['paper', 1.4, 2.7, 0], ['paper', 2.6, 4.4, 1], ['shard', .6, 5.5, 2], ['shard', 4.3, 5.4, 1], ['bottle', 1.6, 3.6, 1], ['box', 3.4, 5.2, .4], ['cans', 1.7, 4.6, 2], ['shard', 3.5, .4, 0]]) deco(m, id, l, (x + a) * C, (z + b) * C, { r }); deco(m, 'clock', l, (x + 2.6) * C, (z + 2) * C + .1, { y: 1.8, tilt: .3 });
+  lamp(m, l, x + 2, z + 4, 0xffb066, .9, 5.5, true); (m.roofs ||= []).push({ x, z, w: 5, d: 6, l, floors: 1, ext: M.brick }); m.zones.push({ name: 'Pharmacy', l, x: x + 2, z: z + 4, indoor: true }, { name: 'Pharmacy store', l, x: x + 2, z, indoor: true }); void rng;
 }
 function warehouse(m, x, z, w, d, rng, l = m.ground) {
   m.fill(l, x, z, x + w - 1, z + d - 1, M.concrete, 2, M.metal, M.metal); m.fill(l + 1, x, z, x + w - 1, z + d - 1, 0, 1, M.metal, M.metal);
@@ -91,6 +111,7 @@ function warehouse(m, x, z, w, d, rng, l = m.ground) {
   for (let zz = z + 2; zz < z + d - 2; zz += 3) for (let xx = x + 4; xx < x + w - 2; xx++) if ((xx - x) % 5 !== 3) m.prop(rng.pick(['crate', 'pallet', 'container', 'crate', 'shelf', 'machine']), l, xx, zz);
   for (const k of [7, 9, 11]) m.prop('toolbox', l + 1, x, z + k, 2);
   lamp(m, l, x + (w >> 1), z + 3, 0xcfe4ff, 1.2, 11); lamp(m, l, x + (w >> 1), z + d - 4, 0xffc27a, 1, 10, true);
+  (m.roofs ||= []).push({ x, z, w, d, l, floors: 2, ext: M.metal }); for (const k of [2, 6, 10]) m.prop('mcrate', l, x + w - 2, z + k, -1);
   m.zones.push({ name: 'Warehouse floor', l, x: x + (w >> 1), z: z + (d >> 1), indoor: true }, { name: 'Warehouse gallery', l: l + 1, x: x + 1, z: z + d - 2, indoor: true });
 }
 function outer(m, l) { m.walls(l, 0, 0, m.w - 2, m.d - 2, W.SOLID); for (let z = 0; z < m.d; z++) for (let x = 0; x < m.w; x++) if (x === m.w - 1 || z === m.d - 1) m.floor[m.i(l, x, z)] = 0; }
@@ -100,12 +121,18 @@ const BUILD = {
     const m = new GameMap('neighborhood', 46, 46, 2), r = new RNG('foxglove'); m.fill(0, 0, 0, 45, 45, M.grass);
     m.fill(0, 19, 0, 25, 45, M.concrete); m.fill(0, 0, 20, 45, 25, M.concrete); m.fill(0, 20, 0, 24, 45, M.asphalt); m.fill(0, 0, 21, 45, 24, M.asphalt); outer(m, 0);
     house(m, 3, 3, r, { name: 'Blue house' }); house(m, 3, 12, r, { name: 'Narrow house' }); house(m, 29, 3, r, { name: 'Birch house' }); house(m, 4, 29, r, { name: 'Corner house' }); house(m, 32, 34, r, { name: 'Hill house' });
-    const garage = (x, z, s, n) => building(m, { x, z, w: 5, d: 4, kinds: ['garage'], min: 9, name: n, floor: M.concrete, wall: M.block, ext: M.siding, win: .15, doors: [s === 1 ? { x: x + 2, z: z + 3, s: 1 } : { x: x + 2, z, s: 3 }, { x: x + 4, z: z + 1, s: 0 }], lit: .8 }, r);
+    const garage = (x, z, s, n) => building(m, { x, z, w: 5, d: 4, gable: true, kinds: ['garage'], min: 9, name: n, floor: M.concrete, wall: M.block, ext: M.siding, win: .15, doors: [s === 1 ? { x: x + 2, z: z + 3, s: 1 } : { x: x + 2, z, s: 3 }, { x: x + 4, z: z + 1, s: 0 }], lit: .8 }, r);
     garage(13, 3, 1, 'Blue garage'); garage(38, 8, 1, 'Birch garage'); garage(13, 31, 3, 'Corner garage');
-    shops(m, 28, 14, r); building(m, { x: 6, z: 39, w: 7, d: 5, kinds: ['shop', 'storage'], min: 3, name: 'Laundromat', ext: M.brick, floor: M.tile, doors: [{ x: 12, z: 41, s: 0 }, { x: 8, z: 39, s: 3 }] }, r);
+    shops(m, 28, 14, r, 0, true); building(m, { x: 6, z: 39, w: 7, d: 5, kinds: ['shop', 'storage'], min: 3, name: 'Laundromat', ext: M.brick, floor: M.tile, doors: [{ x: 12, z: 41, s: 0 }, { x: 8, z: 39, s: 3 }] }, r);
     fence(m, 0, 2, 11, 11, 11, [4, 9]); fence(m, 0, 12, 2, 12, 12, [6]); fence(m, 0, 28, 12, 40, 12, [3, 9]); fence(m, 0, 28, 28, 43, 28, [2, 11]); fence(m, 0, 30, 29, 30, 43, [5, 12]); fence(m, 0, 3, 28, 17, 28, [8]);
     car(m, 0, 21, 8, 1); car(m, 0, 23, 15, 1); car(m, 0, 22, 33, 1); car(m, 0, 10, 22, 0); car(m, 0, 34, 23, 0); car(m, 0, 23, 40, 1);
-    m.prop('swing', 0, 37, 31); m.prop('sign', 0, 26, 19); scatter(m, 0, r, ['tree', 'tree', 'bush', 'bush', 'rock', 'log'], 75, 1, 1, 43, 43, [M.grass]);
+    m.prop('swing', 0, 37, 31); m.prop('sign', 0, 26, 19);
+    // the street as people left it: lights down the kerb, a roadblock, carts, moving boxes by the doors, someone's garden
+    for (const [x, z, rot] of [[19, 6, 0], [25, 12, 2], [19, 30, 0], [25, 37, 2], [12, 20, 1], [36, 25, 3]]) m.prop('streetlamp', 0, x, z, -1, { rot: [1, 0, 3, 2][rot] }); for (const [x, z] of [[20, 27], [21, 27], [23, 27], [24, 28]]) m.prop('barrier', 0, x, z, -1, { rot: 0 });
+    for (const [x, z, rot] of [[31, 21, 1], [27, 21, 0], [36, 20, 2]]) m.prop('cart', 0, x, z, -1, { rot }); for (const [x, z, s] of [[19, 5, 0], [19, 14, 0], [25, 5, 2], [19, 31, 0], [31, 33, -1]]) m.prop('mailbox', 0, x, z, s); for (const [x, z] of [[11, 6], [28, 7], [12, 34], [40, 38]]) m.prop('planter', 0, x, z, -1, { rot: 1 });
+    for (const [x, z, t] of [[12, 5, 'suitcase'], [12, 15, 'boxes'], [28, 5, 'boxes'], [31, 20, 'trash'], [32, 20, 'trash'], [26, 16, 'trash'], [40, 36, 'suitcase'], [19, 25, 'utilbox'], [18, 12, 'tyre'], [24, 6, 'mcrate']]) m.prop(t, 0, x, z, -1, { rot: 1 });
+    for (const [id, x, z, r2] of [['bike', 17.5, 6.6, .4], ['paper', 21.6, 5.4, 0], ['paper', 23.4, 11.2, 2], ['cans', 30.6, 21.6, 1], ['shard', 33.4, 20.4, 0], ['trash', 27.4, 13.2, 1], ['tyre', 24.4, 34.2, 0], ['plank', 20.6, 28.4, 1], ['box', 11.6, 15.7, 1], ['schair', 38.4, 32.6, 2], ['pillow', 12.4, 6.1, 1]]) deco(m, id, 0, x * C, z * C, { r: r2 });
+    deco(m, 'ladder', 0, 11.35 * C, 7.5 * C, { r: Math.PI / 2 }); scatter(m, 0, r, ['tree', 'tree', 'bush', 'bush', 'rock', 'log'], 75, 1, 1, 43, 43, [M.grass]);
     // treehouse lookout: climb the ladder
     m.fill(1, 41, 30, 42, 31, M.wood, 0); m.walls(1, 41, 30, 42, 31, W.LOW); m.setEdge(1, 41, 31, 1, W.NONE); m.prop('pillar', 0, 42, 30, -1, { force: true }); m.prop('ladder', 0, 41, 32, 3, { force: true }); m.prop('crate', 1, 42, 30, -1, { force: true });
     lamp(m, 0, 19, 20, 0xffb066, 1.3, 11); lamp(m, 0, 25, 33, 0xffb066, 1.1, 10, true); lamp(m, 0, 33, 25, 0xffb066, 1, 9);

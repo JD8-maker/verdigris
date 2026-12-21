@@ -4,7 +4,7 @@ import { loadMap } from '../world/maps.js';
 import { PROPS, partItem, propPoint } from '../world/props.js';
 import { RNG } from '../core/rng.js';
 import { NPCS, FACTIONS, INFECTED_POOL, MODIFIERS, DIFFICULTY } from '../data/world.js';
-import { RES, AMMO, EQUIP, ITEMS, RECIPES, THROWABLES, LOOT, DOCS, equipStats } from '../data/items.js';
+import { RES, AMMO, EQUIP, ITEMS, RECIPES, THROWABLES, LOOT, LOOSE_DOCS, equipStats } from '../data/items.js';
 import { charStats, CHARACTERS, COMPANIONS } from '../data/characters.js';
 import { stepNpc, hearSound, acquire, canSee, setState } from './ai.js';
 import { makeObjective } from './objectives.js';
@@ -86,7 +86,7 @@ export class Sim {
     const m = this.map, dens = this.fx.loot * (this.mode === 'br' ? 1.4 : 1), area = m.open.length, n = Math.round(area / 110 * dens); this.stockContainers();
     for (let i = 0; i < n; i++) { const r = this.rollLoot('loose'), q = m.pos(this.randomNode((a) => m.indoor[a] || this.rng.chance(.3))); this.addPickup(r[0], r[1], q.x + this.rng.range(-.45, .45), q.y + .02, q.z + this.rng.range(-.45, .45)); }
     const t = Object.keys(THROWABLES); for (let i = 0; i < area / 42; i++) { const q = m.pos(this.randomNode()); this.addPickup('throw', 1, q.x + this.rng.range(-.5, .5), q.y + .02, q.z + this.rng.range(-.5, .5), { sub: this.rng.pick(t) }); }
-    for (let i = 0; i < 2; i++) { const q = m.pos(this.randomNode((a) => m.indoor[a])); this.addPickup('doc', 1, q.x, q.y + .02, q.z, { sub: this.rng.int(0, DOCS.length - 1) }); }
+    for (let i = 0; i < 2; i++) { const q = m.pos(this.randomNode((a) => m.indoor[a])); this.addPickup('doc', 1, q.x, q.y + .02, q.z, { sub: this.rng.int(0, LOOSE_DOCS - 1) }); }
     if (m.doors.some((d) => d.locked) && this.cfg.type !== 'errand') this.hide(['key', 1]);
     for (const l of m.ladders) { const i = m.i(l.l + 1, l.cx, l.cz); for (let s = 0; s < 4; s++) { const k = i + [1, m.w, -1, -m.w][s]; if (m.floor[k] && !m.block[k]) { const q = m.pos(k); this.addPickup('parts', 8, q.x, q.y + .02, q.z); this.addPickup('insight', 1, q.x + .3, q.y + .02, q.z); break; } } }
   }
@@ -120,7 +120,7 @@ export class Sim {
   fillPart(p, c, pr, i) {
     p.st.searched++; const n = pr.pk.length, L = this.fx.loot * p.stats.loot, out = [...(c.fixed[i] || [])]; let rolls = this.rng.chance(clamp((.18 + .62 / n) * L, .08, 1)) ? 1 : 0; if (this.rng.chance(.12 * L)) rolls++; if (rolls && p.flags.has('doubleLoot') && this.rng.chance(.25)) rolls *= 2;
     for (let k = 0; k < rolls; k++) { const r = this.rollLoot(pr.loot); if (!r) continue; if (r[0] in AMMO) r[1] = Math.max(1, Math.round(r[1] * p.stats.ammo)); out.push(r); }
-    out.forEach((r, k) => { const sx = (k - (out.length - 1) / 2) * .13, w = partItem(pr, i, pr.pk[i], sx); this.addPickup(r[0], r[1], w.x, w.y, w.z, { pid: pr.id, pi: i, sx, ...(r[0] === 'doc' ? { sub: this.rng.int(0, DOCS.length - 1) } : {}), ...(r[2] || {}) }); });
+    out.forEach((r, k) => { const sx = (k - (out.length - 1) / 2) * .13, w = partItem(pr, i, pr.pk[i], sx); this.addPickup(r[0], r[1], w.x, w.y, w.z, { pid: pr.id, pi: i, sx, ...(r[0] === 'doc' ? { sub: this.rng.int(0, LOOSE_DOCS - 1) } : {}), ...(r[2] || {}) }); });
     if (Object.keys(c.done).length >= n) c.searched = true; const h = propPoint(pr, PROPS[pr.type].parts[i].h); this.emit('search', { p: p.id, prop: pr.id, x: h.x, y: h.y, z: h.z, empty: !out.length });
   }
   stepParts(dt) {

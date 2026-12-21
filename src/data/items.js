@@ -51,6 +51,7 @@ export const LOOT = {
   crate: [['materials', 3], ['scrap', 3], ['slugs', 2], ['bolts', 1], ['parts', 1], ['scatter', 1]], trunk: [['scrap', 2], ['fabric', 2], ['scatter', 1], ['bolts', 1], ['materials', 2], ['nothing', 2]],
   loose: [['fabric', 3], ['scrap', 3], ['medical', 2], ['electronics', 2], ['materials', 3], ['chemicals', 2], ['slugs', 1], ['parts', 1], ['bolts', .4], ['scatter', .5], ['insight', .6]],
 };
+export const LOOSE_DOCS = 12; // the rest belong to particular places
 export const DOCS = [
   ['Note on a fridge', 'Gone to the school with Pim. The walls here are sweating green again. Soup is yours if you boil it twice.'], ['Tollman ledger', 'Bridge, north side. Took: nine tins, one clock, a promise. The promise was worth the most.'],
   ['Child\'s drawing', 'A house, four people, and a fifth shape beside the tree coloured in so hard the paper tore.'], ['Clinic log, last page', 'It does not spread by touch. It spreads by standing still near it long enough to stop minding.'],
@@ -58,6 +59,7 @@ export const DOCS = [
   ['Torn map', 'Someone has circled this street four times and written NOT THE BASEMENT.'], ['Survey tag', 'Sample 41: growth oriented toward the sound of the generator. Generator switched off. Growth turned toward us.'],
   ['Letter, never sent', 'I keep your chair at the table. It helps me remember which of the footsteps are mine.'], ['Ledger Company order', 'Count everything. Write it down. What is written down belongs to us.'],
   ['School notice', 'Assembly is cancelled. Please collect your child from the side with the working lights.'], ['Margin note', 'They chime. If you hold still while it passes over you, it passes over you.'],
+  ['Message on a door', 'Chemist is stripped but I got the store room shut in time. Key is up in my bedroom, blue house, top of the street, in a drawer. If you have sick, take what you need. If the lock beats you, the alley window won\'t. T.'], ['Page from a pocketbook', 'Day 9. The tall one in the kitchen cannot see. I dropped a tin and it went to the tin, not to me. I am going to try walking past it with my shoes off.'],
 ];
 export function equipStats(id, ups = []) {
   const e = EQUIP[id], s = { ...e, stun: e.stun || 0, pin: 0, recover: 0 };

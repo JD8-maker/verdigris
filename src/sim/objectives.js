@@ -26,6 +26,18 @@ function extractStep(s, o) {
 const base = (s, o) => ({ text: '', sub: '', markers: [], timer: null, phase: 0, update() {}, view() { return { text: this.text, sub: this.sub, markers: this.markers, timer: this.timer, prog: this.prog ?? null, boss: this.bossView?.() || null, score: this.scoreView?.() || null, zone: this.zone || null }; }, ...o });
 
 const TYPES = {
+  // Hand-made opener on Foxglove Row: find out where the key is, open the store (or go round by the alley), get home.
+  errand(s) {
+    const m = s.map, P = (x, z, l = 0) => ({ x: (x + .5) * C, y: l * FH, z: (z + .5) * C }), store = P(36, 14), front = P(36, 17), blue = P(7, 6, 1), door = m.doors.find((d) => d.locked), at = (k, q, o = {}) => { const n = s.spawnNpc(k, q, o); n.home = { ...q }; n.roam = o.roam ?? 4; n.state = 'patrol'; return n; };
+    const note = s.addPickup('doc', 1, P(22, 5).x + .5, .02, P(22, 5).z, { sub: 12 }); s.addPickup('case', 1, store.x, .02, store.z, { label: 'Medicine case' }); s.addPickup('doc', 1, P(31, 18).x, .02, P(31, 18).z, { sub: 13 });
+    s.hide(['key', 1], 999, (p) => p.l === 1 && p.cx >= 3 && p.cx <= 10 && p.cz >= 3 && p.cz <= 10); s.hide(['slugs', 3], 30); s.hide(['bandage', 1], 40, (p) => p.type === 'medcab'); s.addPickup('throw', 1, P(26, 17).x, .02, P(26, 17).z, { sub: 'bottle' }); s.addPickup('throw', 1, P(26, 18).x, .02, P(26, 18).z, { sub: 'brick' }); s.addPickup('slugs', 1, P(24, 7).x, .02, P(24, 7).z);
+    at('sprinter', randNear(s, P(8, 8), 3) || P(8, 8), { roam: 3 }); at('echoer', randNear(s, P(31, 16), 2) || P(31, 16), { roam: 3 }); at('prowler', randNear(s, P(28, 10), 3) || P(28, 10), { roam: 8 }); at('sprinter', P(21, 24), { roam: 7 });
+    const o = base(s, { got: false, read: false }); o.onCase = () => { o.got = true; s.emit('weather', { text: 'Glass breaks somewhere up the street.' }); const g = P(22, 36); for (const k of ['candler', 'toll_guard']) { const n = at(k, randNear(s, g, 4) || g, { fac: 'tollmen', roam: 7 }); n.team = n.team; } s.queue.push({ k: 'sprinter', o: { hunt: true, min: 16 } }, { k: 'sprinter', o: { hunt: true, min: 20 } }); return true; };
+    o.update = () => { if (s.over) return; o.read ||= !s.pickups.includes(note); const p = s.players[0], key = (p?.inv.items.key || 0) > 0; if (o.got) { extractStep(s, o); o.text = 'Bring the medicine home'; o.sub = 'Someone else is on the street now'; return; }
+      if (!door?.locked) { o.text = 'Take the medicine'; o.sub = 'Pharmacy store room'; o.markers = [{ ...store, kind: 'objective', label: 'Medicine' }]; } else if (key) { o.text = 'Unlock the pharmacy store'; o.sub = 'Or look for another way in'; o.markers = [{ ...front, kind: 'objective', label: 'Pharmacy' }]; }
+      else if (o.read) { o.text = 'Find the key'; o.sub = 'Blue house, upstairs, in a drawer'; o.markers = [{ ...blue, kind: 'objective', label: 'Blue house' }]; } else { o.text = 'Get medicine from the pharmacy'; o.sub = 'Someone left a note on the road'; o.markers = [{ x: note.x, y: 0, z: note.z, kind: 'objective', label: 'Note' }, { ...front, kind: 'landmark', label: 'Pharmacy' }]; } };
+    return o;
+  },
   hideout: (s) => base(s, { text: 'The Lantern', sub: 'Safe. Prepare, then take an encounter from the board.' }),
   assault(s) {
     const o = base(s, { waves: 3, wave: 0, gap: 6 });

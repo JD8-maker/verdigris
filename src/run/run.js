@@ -11,7 +11,7 @@ export function newProfile() {
   return { v: SAVE_VERSION, created: Date.now(), stats: { enc: 0, heals: 0, res: 0, upgrades: 0, time: 0, compEnc: 0, wins: 0, winsHard: 0, bosses: 0, bossKinds: [], maps: [], gambits: 0, kills: 0, runs: 0, dailies: 0, docs: [] },
     chars: Object.fromEntries(CHAR_IDS.map((c) => [c, { enc: 0, gambit: 0, boss: 0, win: 0, runs: 0, special: 0, cosmetic: 'default', best: 0 }])), records: { best: 0, bestEnc: 0, longest: 0, history: [] }, daily: {}, settings: defaultSettings(), seen: {}, lastChar: 'survivor' };
 }
-export function defaultSettings() { return { hand: 'right', turn: 'snap', snap: 45, turnSpeed: 120, move: 1, vignette: .6, seated: false, height: 0, reach: 1, simple: false, music: .6, sfx: .9, quality: 'auto', subtitles: true, holsterAssist: true, name: 'Survivor', vol: .9, mouse: 1, moveDir: 'head', markers: true }; }
+export function defaultSettings() { return { hand: 'right', turn: 'snap', snap: 45, turnSpeed: 120, move: 1, vignette: .6, seated: false, height: 0, reach: 1, simple: false, music: .6, sfx: .9, quality: 'auto', subtitles: true, tether: false, holsterAssist: true, name: 'Survivor', vol: .9, mouse: 1, moveDir: 'head', markers: true }; }
 // Repairs a loaded profile: fills missing fields, clamps types, drops junk. Never throws.
 export function validateProfile(raw) {
   const p = newProfile(); if (!raw || typeof raw !== 'object') return p; const num = (v, d = 0) => (Number.isFinite(v) && v >= 0 ? v : d);
@@ -29,7 +29,7 @@ export const charUnlocked = (P, c) => !CHARACTERS[c].unlock || challengeDone(P, 
 export function charTrack(P, c) { const s = P.chars[c], sp = CHAR_SPECIAL[c]; return [...CHAR_TRACK.map((t) => ({ ...t, have: Math.min(s[t.id], t.n) })), { id: 'special', name: sp[2], n: sp[1], have: Math.min(s.special, sp[1]), gives: 'Signature cosmetic badge' }]; }
 export function charBonus(P, c) { const t = charTrack(P, c); return { insight: (t[0].have >= t[0].n ? 1 : 0) + (t[2].have >= t[2].n ? 1 : 0), parts: t[1].have >= t[1].n ? 8 : 0 }; }
 export const availableMaps = (P) => ENCOUNTER_MAPS.filter((m) => m !== 'infested' || unlocked(P, 'map_infested'));
-export const availableTypes = (P) => Object.keys(ENCOUNTERS).filter((t) => unlocked(P, ENCOUNTERS[t].unlock));
+export const availableTypes = (P) => Object.keys(ENCOUNTERS).filter((t) => !ENCOUNTERS[t].story && unlocked(P, ENCOUNTERS[t].unlock));
 export const availableBosses = (P) => Object.keys(BOSSES).filter((b) => unlocked(P, BOSSES[b].unlock) && (b !== 'rookery' || availableMaps(P).includes('infested')));
 export const availableEquip = (P) => Object.keys(EQUIP).filter((e) => unlocked(P, EQUIP[e].unlock));
 const RARE_MODS = ['volatile', 'hunterm', 'glass', 'thin', 'choir'];
@@ -56,6 +56,7 @@ export function makeBoard(rng, P, opts = {}) {
   const cols = []; const N = opts.length || 6;
   for (let c = 0; c < N; c++) { const n = c === 0 ? 3 : rng.int(2, 3), col = []; for (let i = 0; i < n; i++) col.push(encounterNode(rng, P, c, opts)); cols.push(col); }
   for (let c = 0; c < N - 1; c++) { const a = cols[c], b = cols[c + 1]; for (let i = 0; i < a.length; i++) { const k = Math.round(i * (b.length - 1) / Math.max(1, a.length - 1)); a[i].next = [k]; if (rng.chance(.55) && k + 1 < b.length) a[i].next.push(k + 1); else if (k > 0 && rng.chance(.3)) a[i].next.push(k - 1); } for (let j = 0; j < b.length; j++) if (!a.some((q) => q.next.includes(j))) a[Math.min(a.length - 1, j)].next.push(j); }
+  if (!opts.types && !opts.maps && !opts.daily && !opts.custom && !opts.forceMods) Object.assign(cols[0][0], { type: 'errand', map: 'neighborhood', fac: 'bloom', mods: [], danger: 0, companion: null, reward: { ...cols[0][0].reward, parts: 16 } }); // every ordinary run can open with the hand-made street
   const bosses = opts.bosses || availableBosses(P), bid = opts.boss || rng.pick(bosses), B = BOSSES[bid];
   cols.push([{ id: 'boss', col: N, type: 'boss', boss: bid, map: B.map, fac: B.fac, tier: N + 1, mods: [], gambits: rng.shuffle(Object.keys(GAMBITS).filter((g) => !GAMBITS[g].needs && g !== 'visit')).slice(0, 3), reward: { parts: 60, insight: 3 }, seed: rng.int(1, 2 ** 30) }]); for (const n of cols[N - 1]) n.next = [0];
   return cols;

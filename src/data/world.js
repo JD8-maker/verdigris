@@ -31,6 +31,7 @@ export const FACTIONS = {
 export const INFECTED_POOL = [{ id: 'sprinter', w: 6, min: 0 }, { id: 'prowler', w: 3, min: 1 }, { id: 'echoer', w: 2.5, min: 1 }, { id: 'burster', w: 1.6, min: 2 }, { id: 'howler', w: 1.3, min: 2 }, { id: 'sporeback', w: 1.3, min: 3 }];
 
 export const ENCOUNTERS = {
+  errand: { name: 'The Errand', desc: 'The Lantern is out of medicine. Search Foxglove Row, get into the locked pharmacy store, and bring the case home.', risk: 'Most of the street is empty. Not all of it.', reward: 1, story: true },
   assault: { name: 'Assault', desc: 'Survive three waves.', risk: 'Enemies know roughly where you are.', reward: 1 },
   capture: { name: 'Capture', desc: 'Find the strongbox, force it open, hold what is inside.', risk: 'Opening it is loud.', reward: 1.1 },
   holdout: { name: 'Holdout', desc: 'Keep the generators running with an ally.', risk: 'If all generators stop, you lose.', reward: 1.25, companion: true },

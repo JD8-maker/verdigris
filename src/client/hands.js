@@ -1,0 +1,39 @@
+// First-person hands and forearms. The hand is the character body's own hand (CC0 Quaternius mesh)
+// re-rigged into a simple frame: wrist at the origin, fingers along -z, back of the hand +y and the
+// thumb toward the other hand. Every joint rests at zero rotation, so curling is one angle per joint.
+import * as THREE from 'three';
+import { handSource } from './humans.js';
+import { litMat, surface, toGeometry, join, box, LAY } from './art.js';
+const FING = ['index', 'middle', 'ring', 'pinky', 'thumb'], cache = {};
+function rigHand(side) {
+  if (cache[side]) return cache[side]; const body = handSource(), sk = body.skeleton, sfx = side === 'left' ? '_l' : '_r', s = side === 'left' ? 1 : -1, V = () => new THREE.Vector3();
+  const at = (n) => { const i = sk.bones.findIndex((b) => b.name === n + sfx); return V().setFromMatrixPosition(sk.boneInverses[i].clone().invert()); }, w = at('hand');
+  const z = at('middle_01').sub(w).normalize().negate(), x = at('index_01').sub(at('pinky_01')).multiplyScalar(s); x.addScaledVector(z, -x.dot(z)).normalize(); const y = V().crossVectors(z, x), toLocal = new THREE.Matrix4().makeBasis(x, y, z).setPosition(w).invert();
+  const names = ['hand']; for (const f of FING) for (const k of ['_01', '_02', '_03']) names.push(f + k); const joints = names.map((n) => at(n).applyMatrix4(toLocal)), idx = new Map(names.map((n, i) => [sk.bones.findIndex((b) => b.name === n + sfx), i])), arm = sk.bones.findIndex((b) => b.name === 'lowerarm' + sfx);
+  const g = body.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, keep = new Map(), out = { p: [], n: [], u: [], si: [], sw: [], i: [] }, nm = new THREE.Matrix3().getNormalMatrix(toLocal);
+  const ok = (v) => { let t = 0, a = 0; for (let k = 0; k < 4; k++) { const b = SI.getComponent(v, k), q = SW.getComponent(v, k); if (idx.has(b)) t += q; else if (b === arm) a += q; } return t > .02 && t + a > .9; };
+  const add = (v) => { if (keep.has(v)) return keep.get(v); const p = V().fromBufferAttribute(P, v).applyMatrix4(toLocal), n = V().fromBufferAttribute(N, v).applyMatrix3(nm).normalize(), i = out.p.length / 3; if (p.z > -.03) { const r = Math.hypot(p.x, p.y), lim = .024 + Math.max(0, -p.z) * .6; if (r > lim) { p.x *= lim / r; p.y *= lim / r; } p.z = Math.min(p.z, .006); } out.p.push(p.x, p.y, p.z); out.n.push(n.x, n.y, n.z); out.u.push(U.getX(v), U.getY(v)); const W = [], J = []; let t = 0; for (let k = 0; k < 4; k++) { const b = SI.getComponent(v, k), q = SW.getComponent(v, k); J.push(idx.get(b) ?? 0); W.push(q); t += q; } out.si.push(...J); out.sw.push(...W.map((q) => q / t)); keep.set(v, i); return i; };
+  const ix = g.index; for (let i = 0; i < ix.count; i += 3) { const t = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)]; if (t.every(ok)) out.i.push(...t.map(add)); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(out.p, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(out.n, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(out.u, 2)); geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(out.si, 4)); geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(out.sw, 4)); geo.setIndex(out.i);
+  return (cache[side] = { geo, names, joints, map: body.material.map, ref: body.userData.skinRef || .45, knuckle: joints[names.indexOf('middle_01')].z, s });
+}
+export function buildVRHand(side, skinHex = '#c59a7c') {
+  const H = rigHand(side), s = H.s, bones = H.names.map((n) => Object.assign(new THREE.Bone(), { name: n })); bones.forEach((b, i) => { const k = +H.names[i].slice(-1) || 0, par = !i ? null : k === 1 ? 0 : i - 1; if (par === null) b.position.copy(H.joints[0]); else { b.position.copy(H.joints[i]).sub(H.joints[par]); bones[par].add(b); } });
+  const mat = new THREE.MeshLambertMaterial({ map: H.map }), U = { uSkin: { value: new THREE.Color(skinHex) }, uRef: { value: H.ref }, uCut: { value: H.knuckle - .024 } };
+  mat.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U); sh.vertexShader = 'varying vec3 vB;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvB = position; if (position.z > ${(H.knuckle - .024).toFixed(4)} && abs(position.x) < .06) transformed += objectNormal * .0022;`); sh.fragmentShader = `varying vec3 vB; uniform vec3 uSkin; uniform float uRef, uCut; float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }\n` + sh.fragmentShader.replace('#include <map_fragment>', `vec4 tx = texture2D(map, vMapUv); float lum = dot(tx.rgb, vec3(.3, .59, .11)); vec3 skin = uSkin * clamp(lum / uRef, .5, 1.4);
+float g1 = n2(vB.xz * 420.), g2 = n2(vB.xz * 60. + vB.y * 40.); skin *= mix(1., .62, smoothstep(.55, .9, g2) * .7); // grime
+float thumb = step(.045, abs(vB.x)); float cut = uCut + thumb * .03; float glove = smoothstep(cut - .0008, cut + .0008, vB.z); vec3 lea = vec3(.105, .078, .055) * (.7 + .5 * g1) * (.75 + .5 * g2); float hem = 1. - smoothstep(.0, .004, abs(vB.z - cut - .004)); lea *= 1. - hem * .45; lea += .02 * step(.86, fract(vB.x * 260.)) * hem;
+diffuseColor.rgb = mix(skin, lea, glove);`); }; mat.customProgramCacheKey = () => 'vrhand' + side; litMat(mat);
+  const m = new THREE.SkinnedMesh(H.geo, mat); m.add(bones[0]); m.bind(new THREE.Skeleton(bones, H.joints.map((j) => new THREE.Matrix4().makeTranslation(-j.x, -j.y, -j.z))), new THREE.Matrix4()); m.frustumCulled = false; m.receiveShadow = true;
+  const B = Object.fromEntries(H.names.map((n, i) => [n, bones[i]])), ax = new THREE.Vector3(-.75, 0, -.66 * s).normalize(), inn = new THREE.Group(), wrap = new THREE.Group(); inn.add(m); wrap.add(inn);
+  // Resting in the grip frame: palm inward, thumb up, fingers wrapping whatever sits at the origin.
+  let cur = [0, 0, 0], mode = null; const pose = (gr, tr, pt) => { FING.forEach((f, i) => { if (f === 'thumb') { B.thumb_01.quaternion.setFromAxisAngle(ax, pt ? .1 : gr * .3); B.thumb_02.quaternion.setFromAxisAngle(ax, gr * .45); B.thumb_03.quaternion.setFromAxisAngle(ax, gr * .5); return; } const k = i ? gr : pt ? 0 : tr; B[f + '_01'].rotation.x = -(.12 + k * (1.08 + i * .05)); B[f + '_02'].rotation.x = -(.18 + k * 1.3); B[f + '_03'].rotation.x = -(.12 + k * .8); }); };
+  wrap.userData.setGrip = (gr, tr, pt = false) => { cur = cur.map((v, i) => v + ([gr, tr, pt ? 1 : 0][i] - v) * .35); pose(cur[0], cur[1], cur[2] > .5); };
+  wrap.userData.hold = (k) => { mode = k; inn.rotation.z = s * Math.PI / 2; inn.position.set(-s * .033, k === 'gun' ? .012 : 0, .088); wrap.rotation.x = k === 'rod' ? -.62 : k === 'gun' ? -.16 : -.3; }; wrap.userData.hold(null); pose(.15, .1); void mode; return wrap;
+}
+// Jacket sleeve from the wrist (origin) toward the elbow (+z), with a cuff and a strap watch.
+export function buildForearm(tint = '#8d8570') {
+  const g = { p: [], n: [], u: [], l: [], c: [], i: [] }, R = [[-.018, .037, 1], [0, .04, 1], [.028, .041, 1], [.031, .037, .7], [.06, .041, .95], [.1, .0435, 1], [.15, .049, .95], [.2, .0545, 1], [.25, .056, .9], [.3, .053, .7]], S = 14, c = new THREE.Color(tint);
+  R.forEach(([z, r, k], j) => { for (let i = 0; i <= S; i++) { const a = i / S * Math.PI * 2, f = r * (1 + .035 * Math.sin(a * 3 + j * 1.7) * (j > 3 ? 1 : 0)), x = Math.cos(a), y = Math.sin(a); g.p.push(x * f, y * f * .94, z); g.n.push(x, y, 0); g.u.push(i / S * 1.6, z * 5); g.l.push(LAY.carpet); g.c.push(c.r * k, c.g * k, c.b * k); } }); for (let j = 0; j < R.length - 1; j++) for (let i = 0; i < S; i++) { const a = j * (S + 1) + i, b = a + 1, d = a + S + 1, e = d + 1; g.i.push(a, b, e, a, e, d); }
+  const m = new THREE.Mesh(toGeometry(join([g])), surface(true)); m.receiveShadow = true; void box; return m;
+}

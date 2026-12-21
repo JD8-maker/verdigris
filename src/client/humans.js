@@ -9,11 +9,12 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { RNG } from '../core/rng.js';
-import { blob } from './models.js';
+import { litMat, setLight } from './art.js';
 
 const H = { ready: false, failed: false, bases: {}, hair: {}, clips: {} };
 const HAIR_FILES = { parted: 'Hair_SimpleParted', buzzed: 'Hair_Buzzed', buzzedF: 'Hair_BuzzedFemale', long: 'Hair_Long', buns: 'Hair_Buns', beard: 'Hair_Beard' };
 export const humansReady = () => H.ready;
+export function handSource() { let b; H.bases.m.scene.traverse((o) => { if (o.name === H.bases.m.body) b = o; }); b.userData.skinRef = H.bases.m.skinRef; return b; }
 
 export async function loadHumans(base = new URL('../../assets', import.meta.url).href) {
   if (H.ready || H.loading) return H.loading;
@@ -47,6 +48,8 @@ function textureLuma(tex) { // average luminance of the skin texture's central b
 }
 
 // ---------------- materials ----------------
+// Nothing out here is a clean, saturated colour any more.
+function worn(c, sat = .52, dim = .72) { const l = c.r * .3 + c.g * .59 + c.b * .11; c.r = (l + (c.r - l) * sat) * dim + .008; c.g = (l + (c.g - l) * sat) * dim + .007; c.b = (l + (c.b - l) * sat) * dim + .005; return c; }
 const NOISE = `
 float hh(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
@@ -56,10 +59,10 @@ float fbm(vec3 p){ return vn(p) * .55 + vn(p * 2.1) * .3 + vn(p * 4.3) * .15; }`
 
 function bodyMaterial(base, src, spec, rng) {
   const lm = base.lm, mat = new THREE.MeshLambertMaterial({ map: src.map });
-  const c = (v, d) => new THREE.Color(v || d);
+  const c = (v, d) => (v === '#000' ? new THREE.Color(0) : worn(new THREE.Color(v || d))), pattern = spec.infected || spec.vest ? rng.pick([0, 0, 1, 2]) : rng.pick([0, 0, 0, 1, 2]);
   const top = spec.top || 'jacket', inf = spec.infected?.level || 0;
   const U = {
-    uLit: { value: new THREE.Color(1, 1, 1) }, uSkin: { value: c(spec.skin, '#c59a7c') }, uSkinRef: { value: base.skinRef },
+    uSkin: { value: worn(new THREE.Color(spec.skin || '#c59a7c'), spec.infected ? .5 : .85, spec.infected ? .62 : .86) }, uSkinRef: { value: base.skinRef },
     uTop: { value: c(spec.topCol, '#4a4a4a') }, uPants: { value: c(spec.pants, '#34373c') }, uBoots: { value: c(spec.boots, '#2b2520') },
     uVest: { value: new THREE.Vector4(...c(spec.vest || '#000').toArray(), spec.vest ? 1 : 0) },
     uGlove: { value: new THREE.Vector4(...c(spec.glove || '#2e2a26').toArray(), spec.glove ? 1 : 0) },
@@ -67,7 +70,7 @@ function bodyMaterial(base, src, spec, rng) {
     uArm: { value: new THREE.Vector3(top === 'tee' ? lm.sh.x + (lm.el.x - lm.sh.x) * .45 : lm.wr.x - .045, lm.wr.x + .01, top === 'jacket' ? 1 : 0) },
     uShape: { value: new THREE.Vector4(lm.sh.y, lm.sp3.z + .055, lm.pelvis.z, lm.foot.x) },
     uPush: { value: new THREE.Vector4(top === 'tee' ? .012 : .028, top === 'tee' ? .006 : .02, .014, .016) },
-    uInf: { value: new THREE.Vector4(inf, rng.range(0, 50), spec.grime ?? (inf ? .8 : .35), 0) },
+    uInf: { value: new THREE.Vector4(inf, rng.range(0, 50), spec.grime ?? (inf ? 1 : .6), pattern) },
   };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
@@ -75,9 +78,9 @@ function bodyMaterial(base, src, spec, rng) {
 varying vec3 vBind; uniform vec4 uLand, uPush, uShape; uniform vec3 uArm;
 float region(vec3 p){ float ax = abs(p.x); bool arm = ax > uLand.w && p.y > uLand.x + .25; if (p.y < uLand.z) return 4.; if (!arm && p.y < uLand.x) return 3.; if (!arm && p.y < uLand.y + max(0., ax - .05) * .7) return 1.; if (arm && ax < uArm.x) return 2.; return 0.; }
 float clothPush(vec3 p){ float ax = abs(p.x); bool arm = ax > uLand.w && p.y > uLand.x + .25;
- if (p.y < uLand.z) return uPush.w; if (!arm && p.y < uLand.x) return uPush.z * (1. + smoothstep(uLand.x - .25, uLand.x, p.y) * .6);
- if (!arm && p.y < uLand.y + max(0., ax - .05) * .7) return uPush.x * (1. - smoothstep(uLand.y - .05, uLand.y, p.y) * .7) * (p.z > 0. ? 1.25 : 1.);
- if (arm && ax < uArm.x) return uPush.y * (1. - smoothstep(uArm.x - .03, uArm.x, ax) * .5); return 0.; }`).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+ if (p.y < uLand.z) return uPush.w; if (!arm && p.y < uLand.x) return uPush.z * (1. + (1. - smoothstep(uLand.z, uLand.z + .3, p.y)) * 1.1 + smoothstep(uLand.x - .25, uLand.x, p.y) * .6);
+ if (!arm && p.y < uLand.y + max(0., ax - .05) * .7) return uPush.x * (1. - smoothstep(uLand.y - .05, uLand.y, p.y) * .7) * (p.z > 0. ? 1.25 : 1.) + .034 * (1. - smoothstep(uLand.x + .04, uLand.x + .3, p.y));
+ if (arm && ax < uArm.x) return uPush.y * (1. - smoothstep(uArm.x - .03, uArm.x, ax) * .5) - .016 * (1. - smoothstep(uLand.w + .03, uLand.w + .2, ax)); return 0.; }`).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
 { float rg = region(position); vec3 p = position; vec3 rn = objectNormal;
   if (rg == 1.) rn = normalize(vec3(p.x, 0., (p.z - uShape.z) * 1.3)); else if (rg == 3. && abs(p.x) > .03) rn = normalize(vec3(p.x - sign(p.x) * uShape.w, 0., p.z - uShape.z)); else if (rg == 2.) rn = normalize(vec3(0., p.y - uShape.x, p.z - uShape.z));
   if (rg > 0. && rg < 4.) objectNormal = normalize(mix(objectNormal, rn, .72)); }`).replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -85,12 +88,14 @@ vBind = position; { float rg = region(position);
   if (rg == 1. && position.z > uShape.y && position.y > uShape.x - .3 && position.y < uShape.x) transformed.z = uShape.y + (position.z - uShape.y) * .4;
   transformed += objectNormal * clothPush(position); }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vBind; uniform vec3 uSkin, uTop, uPants, uBoots, uArm, uLit; uniform float uSkinRef; uniform vec4 uVest, uGlove, uLand, uInf; ${NOISE}`)
+varying vec3 vBind; uniform vec3 uSkin, uTop, uPants, uBoots, uArm; uniform float uSkinRef; uniform vec4 uVest, uGlove, uLand, uInf; float hgt; ${NOISE}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx); float dt = dot(dx, r1), near = 1. - smoothstep(4., 9., length(vViewPosition)); vec3 gr = sign(dt) * (dFdx(hgt) * r1 + dFdy(hgt) * r2) * .012 * near; normal = normalize(abs(dt) * normal - gr); }`)
       .replace('#include <map_fragment>', `
 vec4 tx = texture2D(map, vMapUv); vec3 p = vBind; float ax = abs(p.x);
 float lum = dot(tx.rgb, vec3(.3, .59, .11)); vec3 col = uSkin * clamp(lum / uSkinRef, .55, 1.35);
 float waist = uLand.x, neckY = uLand.y, ankle = uLand.z, shX = uLand.w;
-bool arm = ax > shX && p.y > waist + .25; float cloth = 0.; vec3 cc = vec3(0); float seam = 0.;
+bool arm = ax > shX && p.y > waist + .25; float cloth = 0.; hgt = 0.; vec3 cc = vec3(0); float seam = 0.;
 if (p.y < ankle) { cc = uBoots; cloth = 1.; seam = smoothstep(ankle - .015, ankle, p.y); }
 else if (!arm && p.y < waist) { cc = uPants; cloth = 1.; seam = smoothstep(waist - .02, waist, p.y) * .6 + (1. - smoothstep(ankle, ankle + .02, p.y)) * .5; }
 else if (!arm && p.y < neckY + max(0., ax - .05) * .7) { cc = uTop; cloth = 1.;
@@ -101,33 +106,36 @@ else if (arm && ax < uArm.x) { cc = uTop; cloth = 1.; seam = smoothstep(uArm.x -
 else if (arm && ax > uArm.y && uGlove.a > .5) { cc = uGlove.rgb; cloth = 1.; }
 float n1 = fbm(p * 38.), n2 = fbm(p * 7. + uInf.y);
 if (cloth > .5) {
+  if (uInf.w > .5 && p.y > waist) { vec2 q = vec2(arm ? p.y : ax, arm ? ax : p.y) * (uInf.w > 1.5 ? 34. : 62.); float s1 = smoothstep(.35, .5, abs(fract(q.x) - .5)), s2 = smoothstep(.35, .5, abs(fract(q.y) - .5)); cc *= uInf.w > 1.5 ? 1.12 - .32 * (s1 + s2) : 1.1 - .4 * s2; }
   float weave = .9 + .1 * vn(p * 260.); float folds = .88 + .12 * sin(p.y * 70. + n2 * 6.) * sin(ax * 50. + p.z * 30.);
-  cc *= weave * folds * (.92 + .16 * n1) * (1. - seam * .35);
-  float dirt = smoothstep(.55, .85, fbm(p * 5. + 3.1) + (1. - smoothstep(.1, .7, p.y)) * .35) * uInf.z; cc = mix(cc, cc * vec3(.55, .48, .4), dirt * .75);
+  cc *= weave * folds * (.7 + .6 * n1) * (1. - seam * .35);
+  float dirt = smoothstep(.55, .85, fbm(p * 5. + 3.1) + (1. - smoothstep(.1, .7, p.y)) * .35) * uInf.z; cc = mix(cc, cc * vec3(.42, .35, .28), dirt * .85); float dust = smoothstep(.5, .75, fbm(p * 11. + 7.7)) * uInf.z; cc = mix(cc, vec3(.17, .15, .12), dust * .3); hgt = folds * .9 + n1 * .7;
   col = cc; }
 if (uInf.x > 0.) { // infected: mottled grey-green skin, dark veins, cloth rot and stains
   float m = smoothstep(.45 - uInf.x * .06, .7, n2);
-  if (cloth < .5) { col = mix(col, col * vec3(.72, .86, .74), .6); col = mix(col, vec3(.32, .42, .33) * lum * 2.2, m * .55);
+  if (cloth < .5) { col = mix(col, col * vec3(.72, .86, .74), .6); col = mix(col, vec3(.2, .25, .19) * lum * 2.2, m * .6); col *= .75 + .4 * n1;
     float vein = 1. - smoothstep(.0, .035, abs(fbm(p * 14. + uInf.y) - .5)); col = mix(col, vec3(.18, .22, .2), vein * .45 * min(uInf.x, 2.) / 2.); }
   else { float rot = smoothstep(.62, .8, fbm(p * 9. + uInf.y * 2.)); col = mix(col, vec3(.2, .22, .16), rot * .7); }
-  float wet = smoothstep(.7, .9, fbm(p * 4. + 9.)) * step(1.5, uInf.x); col = mix(col, vec3(.25, .12, .09), wet * .5); }
-diffuseColor.rgb = col * uLit;`);
+  float wet = smoothstep(.7, .9, fbm(p * 4. + 9.)) * step(1.5, uInf.x); col = mix(col, vec3(.25, .12, .09), wet * .75); }
+diffuseColor.rgb = col;`);
   };
-  mat.userData.lit = U.uLit; mat.customProgramCacheKey = () => 'human-body';
-  return mat;
+  mat.customProgramCacheKey = () => 'human-body';
+  return litMat(mat);
 }
 function hairMaterial(src, colHex, blind) {
   const mat = new THREE.MeshLambertMaterial({ map: src.map, alphaTest: .45, side: THREE.DoubleSide, transparent: false });
-  const U = { uTint: { value: new THREE.Color(colHex || '#3a2a20') } };
+  const U = { uTint: { value: worn(new THREE.Color(colHex || '#3a2a20'), .7, .62) } };
   mat.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint;').replace('#include <map_fragment>', `vec4 tx = texture2D(map, vMapUv); float l = dot(tx.rgb, vec3(.3,.59,.11)); diffuseColor = vec4(uTint * clamp(l * 2.6, .25, 1.6), tx.a * diffuseColor.a);`); };
-  mat.customProgramCacheKey = () => 'human-hair'; void blind; return mat;
+  mat.customProgramCacheKey = () => 'human-hair'; void blind; return litMat(mat);
 }
 
 // ---------------- rigid-skinned gear & growth ----------------
+function smooth(g) { g.computeVertexNormals(); const p = g.attributes.position, n = g.attributes.normal, m = new Map(), key = (i) => Math.round(p.getX(i) * 2e3) + ',' + Math.round(p.getY(i) * 2e3) + ',' + Math.round(p.getZ(i) * 2e3); for (let i = 0; i < p.count; i++) { const k = key(i), v = m.get(k) || m.set(k, new THREE.Vector3()).get(k); v.x += n.getX(i); v.y += n.getY(i); v.z += n.getZ(i); } for (const v of m.values()) v.normalize(); for (let i = 0; i < p.count; i++) { const v = m.get(key(i)); n.setXYZ(i, v.x, v.y, v.z); } }
+function gearMaterial() { const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = (sh) => { sh.vertexShader = 'varying vec3 vBind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;'); sh.fragmentShader = 'varying vec3 vBind;' + NOISE + '\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ float a = fbm(vBind * 34.), b = fbm(vBind * 9. + 4.); diffuseColor.rgb *= .6 + .75 * a; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.1, .08, .06), smoothstep(.5, .75, b) * .6); }'); }; m.customProgramCacheKey = () => 'human-gear'; return litMat(m); }
 class Rigid { // collects geometry in bind-pose metres, each vertex tied to one bone
   constructor(bones) { this.idx = Object.fromEntries(bones.map((b, i) => [b.name, i])); this.list = []; }
-  add(g, color, bone) { if (g.index) { g.computeVertexNormals(); g = g.toNonIndexed(); } else g.computeVertexNormals(); const n = g.attributes.position.count, p = g.attributes.position, c = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = typeof color === 'function' ? color(x, y, z) : color; c.set([k.r, k.g, k.b], i * 3); const b = typeof bone === 'function' ? bone(x, y, z) : bone; si[i * 4] = this.idx[b] ?? 0; sw[i * 4] = 1; }
+  add(g, color, bone) { if (g.index) { g.computeVertexNormals(); g = g.toNonIndexed(); } else smooth(g); const n = g.attributes.position.count, p = g.attributes.position, c = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = worn((typeof color === 'function' ? color(x, y, z) : color).clone(), .55, .72); c.set([k.r, k.g, k.b], i * 3); const b = typeof bone === 'function' ? bone(x, y, z) : bone; si[i * 4] = this.idx[b] ?? 0; sw[i * 4] = 1; }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); if (g.attributes.uv) g.deleteAttribute('uv'); this.list.push(g); }
   build() { if (!this.list.length) return null; const total = this.list.reduce((s, g) => s + g.attributes.position.count, 0), out = new THREE.BufferGeometry();
     for (const [name, size, T] of [['position', 3, Float32Array], ['normal', 3, Float32Array], ['color', 3, Float32Array], ['skinIndex', 4, Uint16Array], ['skinWeight', 4, Float32Array]]) { const a = new T(total * size); let o = 0; for (const g of this.list) { a.set(g.attributes[name].array, o); o += g.attributes[name].array.length; } out.setAttribute(name, new THREE.BufferAttribute(a, size)); }
@@ -159,17 +167,18 @@ const GEAR = {
   lantern(R, lm) { R.add(at(new THREE.CylinderGeometry(.04, .045, .1, 8), -.22, lm.pelvis.y - .1, .06), C('#e8b050'), 'pelvis'); R.add(at(new THREE.CylinderGeometry(.05, .05, .015, 8), -.22, lm.pelvis.y - .04, .06), C('#2a2620'), 'pelvis'); },
   armband(R, lm) { const g = new THREE.TorusGeometry(.078, .02, 4, 14); g.rotateY(Math.PI / 2); R.add(at(g, lm.sh.x + .11, lm.sh.y, -.005), C('#d8d8cc'), 'upperarm_l'); },
   coatTail(R, lm, s) { const g = new THREE.CylinderGeometry(.19, .25, .42, 18, 2, true); R.add(at(g, 0, lm.pelvis.y - .18, -.01, 1, 1, .85), C(s.topCol).multiplyScalar(.85), 'pelvis'); },
-  signShield(R, lm) { const g = new THREE.CylinderGeometry(.4, .4, .03, 8); g.rotateX(Math.PI / 2); R.add(at(g, lm.el.x + .1, lm.sh.y, .12), (x, y) => (Math.abs(y - lm.sh.y) < .07 ? C('#efe6d0') : C('#b33a2a')), 'lowerarm_l'); },
+  signShield(R, lm) { const g = new THREE.CylinderGeometry(.4, .4, .03, 8); g.rotateX(Math.PI / 2); R.add(at(g, lm.el.x + .1, lm.sh.y, .12), C('#a8402e'), 'lowerarm_l'); R.add(at(box(.6, .11, .006), lm.el.x + .1, lm.sh.y, .138), C('#d8cfb8'), 'lowerarm_l'); const rim = new THREE.TorusGeometry(.385, .012, 4, 8); rim.rotateZ(Math.PI / 8); R.add(at(rim, lm.el.x + .1, lm.sh.y, .135), C('#cfc6ae'), 'lowerarm_l'); },
 };
+function blob(r, d, seed, amp) { const g = new THREE.SphereGeometry(r, 6 + d * 4, 4 + d * 3), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / r, y = p.getY(i) / r, z = p.getZ(i) / r, k = 1 + amp * (Math.sin(x * 4.1 + seed) * Math.sin(y * 3.7 + seed * 2) + .6 * Math.sin(z * 6.3 + x * 3 + seed)); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } return g; }
 function growth(R, lm, s, rng) {
   const lvl = s.infected.level, green = ['#3f8f78', '#5aa88a', '#2e6b58', '#6fbf9c'], copp = ['#a8743a', '#8a5a2a', '#c48a48'];
   const spots = [['Head', 0, lm.head.y + .13, .03, .07], ['spine_03', .1, lm.sp3.y + .05, .1, .08], ['spine_03', -.12, lm.sp3.y - .05, .1, .06], ['upperarm_l', lm.sh.x + .12, lm.sh.y + .04, 0, .05], ['lowerarm_r', -(lm.el.x + .1), lm.sh.y + .03, .02, .045], ['spine_02', .02, lm.pelvis.y + .2, -.13, .08], ['neck_01', .05, lm.neck.y, -.04, .05], ['thigh_l', .12, lm.pelvis.y - .2, .07, .05]];
   const n = Math.min(spots.length, 1 + lvl * 2);
-  for (let k = 0; k < n; k++) { const [b, x, y, z, r] = spots[k]; for (let j = 0; j < 2 + lvl; j++) R.add(at(blob(r * rng.range(.4, .8), 1, rng.int(1, 1e6), .35), x + rng.range(-r, r) * .7, y + rng.range(-r, r) * .7, z + rng.range(-r, r) * .4, 1, rng.range(.6, 1.15), 1), C(rng.pick(j % 3 ? green : copp)), b); }
+  for (let k = 0; k < n; k++) { const [b, x, y, z, r] = spots[k]; for (let j = 0; j < 5 + lvl * 2; j++) { const w = r * rng.range(.3, .8), cx = x + rng.range(-r, r) * .75, cy = y + rng.range(-r, r) * 1.1, cz = z * .72 + rng.range(-r, r) * .2, c0 = C(rng.pick(j % 4 ? green : copp)), g = new THREE.SphereGeometry(w, 9, 5); g.rotateX(rng.range(-.35, .35)); g.scale(1, .3, .85); g.rotateZ(rng.range(-.4, .4)); g.translate(cx, cy, cz); R.add(g, (px, py, pz) => c0.clone().lerp(C('#d8cfa8'), Math.min(1, Math.hypot(px - cx, pz - cz) / w) ** 6 * .3).multiplyScalar(py < cy ? .22 : .5), b); } }
   if (s.headGrowth) { for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2, g = new THREE.ConeGeometry(.04, .2, 5); g.rotateX(Math.PI / 2 - .55); g.rotateY(a); R.add(at(g, Math.sin(a) * .075, lm.head.y + .14 + Math.cos(a * 2) * .02, Math.cos(a) * .075 + .02), (x, y) => C(copp[k % 3]).lerp(C(green[k % 4]), Math.min(1, (y - lm.head.y - .08) * 4)), 'Head'); }
     R.add(at(blob(.08, 2, 99, .15), 0, lm.head.y + .1, .04), C('#2e6b58'), 'Head'); }
   if (s.sacs) for (let k = 0; k < 6; k++) R.add(at(blob(rng.range(.08, .14), 2, 200 + k, .18), rng.range(-.16, .16), lm.sp3.y + rng.range(-.2, .1), -.2 - rng.range(0, .08)), C(rng.pick(['#7a8a4a', '#9aa060', '#5a7a4a', '#b0a070'])), (x, y) => spineBone(y, lm));
-  if (s.bloat) R.add(at(blob(.22, 2, 300, .12), 0, lm.pelvis.y + .2, .08, 1, 1.1, .9), (x, y) => C('#8a9a5a').lerp(C('#c0a870'), Math.sin(x * 40 + y * 30) * .5 + .5), (x, y) => spineBone(y, lm));
+  if (s.bloat) R.add(at(blob(.21, 3, 300, .07), 0, lm.pelvis.y + .2, .05, 1.05, 1.1, .9), (x, y, z) => C('#8a8a5a').lerp(C('#8a4a3a'), Math.sin(x * 34 + Math.sin(z * 30) * 2 + y * 22) * .5 + .5), (x, y) => spineBone(y, lm));
 }
 
 // ---------------- assembly ----------------
@@ -182,7 +191,7 @@ export function makeHuman(spec) {
   body.material = bodyMaterial(base, body.material, spec, rng);
   const hairCol = spec.hair || '#3a2a20';
   if (brows) brows.material = hairMaterial(brows.material, hairCol);
-  if (eyes && (spec.blind || spec.infected?.level >= 2)) eyes.material = new THREE.MeshLambertMaterial({ color: spec.blind ? '#c8c8b0' : '#8a7a50' });
+  if (eyes) eyes.material = litMat(spec.blind || spec.infected?.level >= 2 ? new THREE.MeshLambertMaterial({ color: spec.blind ? '#c8c8b0' : '#8a7a50' }) : new THREE.MeshLambertMaterial({ map: eyes.material.map }));
   const skel = body.skeleton, byName = Object.fromEntries(skel.bones.map((b) => [b.name, b]));
   const style = spec.hairStyle || 'short';
   const hairKeys = [];
@@ -194,7 +203,7 @@ export function makeHuman(spec) {
   for (const e of spec.extras || []) GEAR[e]?.(R, lm, sp, rng);
   if (spec.infected) growth(R, lm, sp, rng);
   const gg = R.build();
-  if (gg) { const gm = new THREE.SkinnedMesh(gg, new THREE.MeshLambertMaterial({ vertexColors: true })); gm.frustumCulled = false; body.parent.add(gm); gm.bind(skel, body.bindMatrix); }
+  if (gg) { const gm = new THREE.SkinnedMesh(gg, gearMaterial()); gm.frustumCulled = false; body.parent.add(gm); gm.bind(skel, body.bindMatrix); }
   // overall size: height from spec, girth from width/bulk
   const hs = (spec.height || (female ? 1.68 : 1.78)) / lm.height, ws = (spec.width || 1) * Math.sqrt(spec.bulk || 1);
   const g = new THREE.Group(); root.scale.set(hs * ws, hs, hs * Math.min(ws, 1.25)); g.add(root);
@@ -242,8 +251,5 @@ export function animateHuman(g, anim, spd, dt, t) {
   if (tw) { addRot(hu, 'Head', 'z', tw * 2); addRot(hu, 'neck_01', 'y', tw); addRot(hu, 'upperarm_l', 'z', tw * .8); }
 }
 
-// Tint an actor by the baked light where it stands (world lighting is baked into vertex colours).
-export function setActorLight(g, c) {
-  if (!g.userData.litMats) { const L = []; g.traverse((o) => { if (!o.isMesh) return; for (const m of [].concat(o.material)) L.push(m); }); g.userData.litMats = L; g.userData.baseCol = L.map((m) => m.color?.clone()); }
-  g.userData.litMats.forEach((m, i) => { if (m.userData.lit) m.userData.lit.value.copy(c); else if (m.color) m.color.copy(g.userData.baseCol[i]).multiply(c); });
-}
+// Light an actor with the baked light where it stands; torch and sun add to it.
+export function setActorLight(g, c) { setLight(g, c); }

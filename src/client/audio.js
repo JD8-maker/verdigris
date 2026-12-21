@@ -50,9 +50,15 @@ export class Audio {
       case 'hit': case 'hurt': { const fl = o.kind !== 'shield'; this.noise(out, t, .14, fl ? 400 : 1600, 120, 1.2, 'lowpass', [.002, .14], .9); this.tone(out, t, .12, fl ? 90 : 700, fl ? 50 : 500, fl ? 'sine' : 'triangle', .6); break; }
       case 'impact': { const f = o.tone === 'wood' ? 300 : o.tone === 'metal' ? 1400 : 700; this.noise(out, t, .15, f * 2, f, 1.5, 'bandpass', [.001, .15], .8); this.tone(out, t, .2, f * .5, f * .3, 'triangle', .25); break; }
       case 'glass': case 'shatter': for (let i = 0; i < 9; i++) { const k = t + r() * .25; this.tone(out, k, .12 + r() * .2, 2500 + r() * 4000, 2000 + r() * 2000, 'sine', .18); } this.noise(out, t, .5, 7000, 3000, 1, 'highpass', [.002, .5], .7); break;
-      case 'door': if (o.bang) { this.noise(out, t, .4, 300, 80, 1, 'lowpass', [.001, .4], 1.2); this.tone(out, t, .3, 70, 40, 'sine', .9); } else { this.tone(out, t, .45, 380 + r() * 120, 520 + r() * 200, 'sawtooth', .04); this.noise(out, t + .35, .12, 400, 200, 1, 'lowpass', [.002, .12], .5); } break;
+      case 'door': if (o.soft && !o.bang) { this.noise(out, t, .1, 900, 400, 2, 'bandpass', [.002, .1], .3); this.tone(out, t + .05, .3, 300, 380, 'sawtooth', .012); } else if (o.bang) { this.noise(out, t, .4, 300, 80, 1, 'lowpass', [.001, .4], 1.2); this.tone(out, t, .3, 70, 40, 'sine', .9); } else { this.tone(out, t, .45, 380 + r() * 120, 520 + r() * 200, 'sawtooth', .04); this.noise(out, t + .35, .12, 400, 200, 1, 'lowpass', [.002, .12], .5); } break;
       case 'locked': for (let i = 0; i < 2; i++) this.noise(out, t + i * .12, .06, 1500, 900, 4, 'bandpass', [.001, .06], .5); break;
       case 'unlock': this.noise(out, t, .08, 2000, 1200, 4, 'bandpass', [.001, .08], .5); this.tone(out, t + .1, .1, 900, 900, 'square', .08); break;
+      case 'part': if (o.metal) { this.noise(out, t, .22, 1800, 900, 3, 'bandpass', [.02, .2], .3); this.tone(out, t + (o.open ? .18 : .05), .1, 420, 260, 'square', .06); } else { this.noise(out, t, .3, 500, 900, 1.6, 'bandpass', [.05, .25], .4); this.noise(out, t + .24, .07, 260, 120, 1, 'lowpass', [.002, .07], .9); } break;
+      case 'creak': { const f = 240 + r() * 160, L = .25 + (1 - (o.v || .3)) * .35; for (let i = 0; i < 5; i++) this.tone(out, t + i * L / 5, L / 4, f * (1 + i * .06 + r() * .05), f * (1.1 + i * .06), 'sawtooth', .012 + (o.v || .3) * .02); break; }
+      case 'unlock': this.tone(out, t, .04, 1800, 1200, 'square', .12); this.noise(out, t + .1, .08, 1500, 600, 3, 'bandpass', [.001, .08], .8); this.tone(out, t + .12, .06, 500, 300, 'square', .1); break;
+      case 'locked': for (let i = 0; i < 3; i++) this.noise(out, t + i * .09, .05, 900, 400, 3, 'bandpass', [.001, .05], .8); break;
+      case 'interrupt': case 'block': this.noise(out, t, .12, 700, 200, 1.4, 'bandpass', [.001, .12], 1.1); this.tone(out, t, .1, 160, 70, 'triangle', .6); if (o.sharp) this.tone(out, t, .3, 1900, 1700, 'triangle', .12); break;
+      case 'thunder': this.noise(out, t, 3.5, 160, 40, .7, 'lowpass', [.4, 3.5], 1); break;
       case 'search': for (let i = 0; i < 4; i++) this.noise(out, t + i * .09 + r() * .05, .09, 700 + r() * 800, 400, 1.2, 'bandpass', [.01, .09], .35); break;
       case 'got': this.tone(out, t, .08, 880, 880, 'sine', .15); this.tone(out, t + .07, .12, 1320, 1320, 'sine', .12); break;
       case 'heal': this.noise(out, t, .6, 3000, 1500, .8, 'bandpass', [.2, .6], .25); this.tone(out, t + .3, .4, 523, 784, 'sine', .1); break;
@@ -143,7 +149,8 @@ export class Audio {
         case 'heal': case 'got': case 'reload': case 'loaded': case 'dry': case 'craft': case 'ability': case 'doc': case 'laststand': if (!e.p || mine) this.play(e.t, null, { bus: this.sfx }); break;
         case 'down': if (mine) this.play('down', null, { bus: this.sfx }); break;
         case 'chime': case 'ring': this.play('ring', pos, { gain: 1.2, ref: 4 }); break;
-        case 'door': this.play('door', pos, { bang: e.bang, muffle }); break;
+        case 'door': this.play('door', pos, { bang: e.bang, soft: e.soft, muffle }); break;
+        case 'part': this.play('part', pos, { open: e.open, metal: e.metal, muffle }); break; case 'creak': this.play('creak', pos, { v: e.v, gain: .8, muffle }); break; case 'block': this.play('block', pos, { sharp: e.sharp }); break;
         case 'correct': case 'sound': case 'weather': break;
         default: if (pos) this.play(e.t, pos, { muffle, win: e.win, tone: e.tone, what: e.what });
       }
