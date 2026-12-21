@@ -5,6 +5,7 @@ export const C = 1.5, FH = 3;
 export const W = { NONE: 0, SOLID: 1, WINDOW: 2, DOOR: 3, LOW: 4, ARCH: 5, BOARD: 6 };
 export const DX = [1, 0, -1, 0], DZ = [0, 1, 0, -1];
 const T = 0.07; // half wall thickness
+export const LEAF = C - .36; // door width from hinge to edge
 
 export class GameMap {
   constructor(id, w, d, levels, ground = 0) {
@@ -84,7 +85,7 @@ export class GameMap {
     const sw = rot & 1, w = sw ? def.d : def.w, d = sw ? def.w : def.d;
     let px = (x + .5) * C, pz = (z + .5) * C;
     if (side >= 0) { px += DX[side] * (C / 2 - T - w / 2 - .01); pz += DZ[side] * (C / 2 - T - d / 2 - .01); }
-    const p = { id: this.props.length, type, l, x: px, y: l * FH + (o.dy || 0), z: pz, w, d, h: o.h || def.h, rot, cx: x, cz: z, loot: o.noloot ? null : def.loot, ...o.data };
+    const p = { id: this.props.length, type, pk: def.parts ? def.parts.map(() => 0) : null, l, x: px, y: l * FH + (o.dy || 0), z: pz, w, d, h: o.h || def.h, rot, cx: x, cz: z, loot: o.noloot ? null : def.loot, ...o.data };
     this.props.push(p); if (def.nav) this.block[this.i(l, x, z)] = 1;
     if (def.climb) this.ladders.push(p);
     return p;
@@ -115,7 +116,7 @@ export class GameMap {
           win.box = bx(.17, C - .17, .9, 2.2, { sight: false, glass: win }); this.windows.push(win);
         } else if (t === W.DOOR) {
           const e = this.doorEdge.get(k + i) || {};
-          const dr = { id: this.doors.length, open: false, locked: !!e.locked, x: v ? ax : ax + C / 2, y, z: v ? az + C / 2 : az, v, l, node: i, k };
+          const dr = { id: this.doors.length, open: false, a: 0, to: null, spd: 3, locked: !!e.locked, hx: v ? ax : ax + .17, hz: v ? az + .17 : az, x: v ? ax : ax + C / 2, y, z: v ? az + C / 2 : az, v, l, node: i, k };
           dr.box = bx(.17, C - .17, 0, 2.2, { door: dr }); this.doors.push(dr); e.door = dr; this.doorEdge.set(k + i, e);
         }
       }
@@ -176,13 +177,28 @@ export class GameMap {
     for (const b of this.buckets[cz * this.w + cx]) if (b.stand && b.y1 <= y + step && b.y1 > best && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) best = b.y1;
     return best < -50 ? 0 : best;
   }
-  solid(b) { return !(b.door && b.door.open) && !(b.glass && b.glass.broken); }
+  // A closed door is its box; once ajar it is a thin leaf that turns about its hinge (see leaf()).
+  solid(b) { return !(b.door && Math.abs(b.door.a) > .1) && !(b.glass && b.glass.broken); }
+  leaf(d) { const s = Math.sin(d.a), c = Math.cos(d.a); return d.v ? [s, c] : [c, s]; } // unit direction hinge -> handle; +a swings toward +x (v) or +z
+  // A point relative to a door leaf: t = metres along it from the hinge, n = distance to its +a side.
+  leafSide(d, x, z) { const [lx, lz] = this.leaf(d), dx = x - d.hx, dz = z - d.hz, nx = d.v ? lz : -lz, nz = d.v ? -lx : lx; return { t: dx * lx + dz * lz, n: dx * nx + dz * nz, nx, nz }; }
+  // Walking into a door that is ajar shoulders it open: returns the door and the angle that clears the body.
+  bump(x, z, r, y) {
+    for (const d of this.doors) {
+      if (Math.abs(d.a) < .1 || Math.abs(d.y - y) > 1.2 || Math.abs(d.hx - x) > 1.7 || Math.abs(d.hz - z) > 1.7) continue;
+      const q = this.leafSide(d, x, z); if (q.t < .3 || q.t > LEAF + r * .7 || Math.abs(q.n) >= r + .03) continue;
+      return { d, a: d.a - Math.sign(q.n || 1) * (r + .03 - Math.abs(q.n)) / Math.max(.45, q.t) };
+    }
+    return null;
+  }
   resolve(x, z, r, y, h = 1.6) {
     x = Math.max(r, Math.min(this.w * C - r, x)); z = Math.max(r, Math.min(this.d * C - r, z));
     for (let it = 0; it < 3; it++) {
       const cx = Math.floor(x / C), cz = Math.floor(z / C); let hit = false;
       for (const b of this.buckets[cz * this.w + cx] || []) {
-        if (b.y1 <= y + .4 || b.y0 >= y + h || !this.solid(b)) continue;
+        if (b.y1 <= y + .4 || b.y0 >= y + h) continue;
+        if (b.door && Math.abs(b.door.a) > .1) { const d = b.door, q = this.leafSide(d, x, z), t = Math.max(0, Math.min(LEAF, q.t)), [lx, lz] = this.leaf(d), ex = x - d.hx - lx * t, ez = z - d.hz - lz * t, dd = Math.hypot(ex, ez), R = r + .025; if (dd < R && dd > 1e-6) { x += ex / dd * (R - dd); z += ez / dd * (R - dd); hit = true; } continue; }
+        if (!this.solid(b)) continue;
         const qx = Math.max(b.x0, Math.min(b.x1, x)), qz = Math.max(b.z0, Math.min(b.z1, z)); let dx = x - qx, dz = z - qz, dd = dx * dx + dz * dz;
         if (dd >= r * r) continue; hit = true;
         if (dd > 1e-9) { const k = Math.sqrt(dd); x = qx + (dx / k) * r; z = qz + (dz / k) * r; }
@@ -204,6 +220,12 @@ export class GameMap {
     let tx = ((cx + (sx > 0 ? 1 : 0)) * C - ox) * ix, tz = ((cz + (sz > 0 ? 1 : 0)) * C - oz) * iz; const ax = Math.abs(C * ix), az = Math.abs(C * iz); let t = 0;
     while (t < best && this.inB(cx, cz)) {
       for (const b of this.buckets[cz * this.w + cx]) {
+        if (b.door && Math.abs(b.door.a) > .1) {
+          const d = b.door, [lx, lz] = this.leaf(d), den = dx * lz - dz * lx; if (Math.abs(den) < 1e-6) continue;
+          const hx = d.hx - ox, hz = d.hz - oz, q = (hx * lz - hz * lx) / den, u = (hx * dz - hz * dx) / den, yy = oy + dy * q;
+          if (q > 1e-4 && q < best && u >= 0 && u <= LEAF && yy > d.y && yy < d.y + 2.16) { best = q; const nx = d.v ? lz : -lz, nz = d.v ? -lx : lx, s = dx * nx + dz * nz > 0 ? -1 : 1; hit = { box: b, nx: nx * s, ny: 0, nz: nz * s }; }
+          continue;
+        }
         if (!this.solid(b) || (mode === 'sight' && b.glass)) continue;
         const x0 = (b.x0 - ox) * ix, x1 = (b.x1 - ox) * ix, y0 = (b.y0 - oy) * iy, y1 = (b.y1 - oy) * iy, z0 = (b.z0 - oz) * iz, z1 = (b.z1 - oz) * iz;
         const lx = Math.min(x0, x1), ly = Math.min(y0, y1), lz = Math.min(z0, z1), n = Math.max(lx, ly, lz), f = Math.min(Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1));

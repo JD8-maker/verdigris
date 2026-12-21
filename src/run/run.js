@@ -105,7 +105,7 @@ export function buyUpgrade(run, P, eq, uid) {
 export const EQUIP_PRICE = { popper: 15, ratchet: 30, longwire: 35, scatterbox: 35, bulwark: 30, prybar: 10, shears: 15 };
 export function buyEquip(run, P, eq) {
   if (!availableEquip(P).includes(eq)) return false; const slot = EQUIP[eq].slot; if (run.inv.equip[slot] === eq) return false; const c = EQUIP_PRICE[eq]; if (run.parts < c) return false;
-  run.parts -= c; run.inv.equip[slot] = eq; if (EQUIP[eq].mag) run.inv.mags[eq] = EQUIP[eq].mag; if (EQUIP[eq].ammo && !run.inv.ammo[EQUIP[eq].ammo]) run.inv.ammo[EQUIP[eq].ammo] = EQUIP[eq].mag; return true;
+  run.parts -= c; run.inv.equip[slot] = eq; if (EQUIP[eq].mag) run.inv.mags[eq] = Math.ceil(EQUIP[eq].mag / 2); run.inv.ups[eq] ||= []; return true;
 }
 export function buySkill(run, key) { const c = CHARACTERS[run.char], [b, n] = key.split('.').map(Number); if (!canBuyNode(run.char, run.nodes, key, run.insight)) return false; run.insight -= c.tree[b].nodes[n].cost; run.nodes.push(key); return true; }
 export function tradeParts(run, res) { if (run.parts < 6 || !(res in RES)) return false; run.parts -= 6; run.inv.res[res] = (run.inv.res[res] || 0) + 2; return true; }

@@ -31,7 +31,7 @@ const TYPES = {
     const o = base(s, { waves: 3, wave: 0, gap: 6 });
     o.update = (dt) => {
       if (s.over) return; if (o.gap > 0) { o.gap -= dt; o.text = o.wave ? `Wave ${o.wave} cleared` : 'Get ready'; o.sub = `Next wave in ${Math.ceil(o.gap)}s`; o.timer = o.gap;
-        if (o.gap <= 0) { o.wave++; const kinds = s.spend(s.budget() * [.55, .8, 1.05][o.wave - 1]); s.enqueue(kinds, { hunt: true, min: 16, max: 40 }); if (o.wave === 3) { s.lightsOut = true; s.emit('weather', { text: 'The lights fail.' }); } if (o.wave === 2) { const q = s.map.pos(s.randomNode()); s.addPickup('bandage', 1, q.x, q.y + .02, q.z); s.addPickup('slugs', 8, q.x + .3, q.y + .02, q.z); o.markers = [{ x: q.x, y: q.y, z: q.z, kind: 'supply', label: 'Supply drop' }]; } } return; }
+        if (o.gap <= 0) { o.wave++; const kinds = s.spend(s.budget() * [.55, .8, 1.05][o.wave - 1]); s.enqueue(kinds, { hunt: true, min: 16, max: 40 }); if (o.wave === 3) { s.lightsOut = true; s.emit('weather', { text: 'The lights fail.' }); } if (o.wave === 2) { const q = s.map.pos(s.randomNode()); s.addPickup('bandage', 1, q.x, q.y + .02, q.z); s.addPickup('slugs', 6, q.x + .3, q.y + .02, q.z); o.markers = [{ x: q.x, y: q.y, z: q.z, kind: 'supply', label: 'Supply drop' }]; } } return; }
       o.timer = null; const left = s.enemiesLeft(); o.text = `Wave ${o.wave} of 3`; o.sub = `${left} remaining`; if (left === 0) { if (o.wave >= 3) s.finish(true, 'waves'); else o.gap = 14; } };
     return o;
   },
@@ -175,9 +175,9 @@ function botGoal(s, n) { // bots move between loot, objectives and the safe zone
 function royale(s) {
   const squads = s.cfg.squads ? 2 : 1, size = s.cfg.size || 12, o = base(s, { t: 0, zone: { x: s.map.w * C / 2, z: s.map.d * C / 2, r: s.map.w * C * .75 }, final: { r: 9 }, alive: 0 });
   o.zone.tx = o.zone.x + s.rng.range(-20, 20); o.zone.tz = o.zone.z + s.rng.range(-20, 20); o.zone.r0 = o.zone.r; const teamOf = (i) => squads > 1 ? 'sq' + Math.floor(i / squads) : 'solo' + i;
-  s.players.forEach((p, i) => { p.team = teamOf(i); const q = startAt(s, i * 2); p.x = q.x; p.y = q.y; p.z = q.z; p.inv.equip.back = null; p.inv.ammo.slugs = 9; });
+  s.players.forEach((p, i) => { p.team = teamOf(i); const q = startAt(s, i * 2); p.x = q.x; p.y = q.y; p.z = q.z; p.inv.equip.back = p.inv.equip.hip = null; p.inv.mags = {}; p.inv.ammo.slugs = 0; });
   for (let i = s.players.length; i < size; i++) { const b = addBot(s, i, teamOf(i), startAt(s, i * 2)); b.goalFn = botGoal; b.hp = b.maxHp = 100; b.roam = 25; }
-  const gear = ['longwire', 'scatterbox', 'ratchet', 'bulwark', 'shears']; for (let i = 0; i < 28; i++) { const q = s.map.pos(s.randomNode((a) => s.map.indoor[a])); s.addPickup('equip', 1, q.x, q.y + .02, q.z, { sub: s.rng.pick(gear) }); }
+  const gear = ['popper', 'popper', 'longwire', 'scatterbox', 'ratchet', 'bulwark', 'bat', 'shears']; for (let i = 0; i < 36; i++) { const q = s.map.pos(s.randomNode((a) => s.map.indoor[a])), g = s.rng.pick(gear); s.addPickup('equip', 1, q.x, q.y + .02, q.z, { sub: g, mag: EQUIP[g].mag ? Math.ceil(EQUIP[g].mag * .6) : 0 }); }
   for (const k of s.spend(26, { fac: 'bloom', tier: 3 })) { const q = s.spawnPoint(25, 200); const n = s.spawnNpc(k, q); n.roam = 12; }
   o.onKill = (n, src) => { if (src?.isPlayer && n.bot) src.score++; };
   o.onPlayerDown = (p, src) => { if (src?.bot) src.kills++; };

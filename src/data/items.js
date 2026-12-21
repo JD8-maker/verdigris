@@ -3,26 +3,27 @@ export const RES = {
   fabric: { name: 'Fabric', cap: 8, color: '#c9b28a' }, scrap: { name: 'Scrap', cap: 10, color: '#a7adb0' }, medical: { name: 'Medical', cap: 6, color: '#e07a6a' },
   electronics: { name: 'Electronics', cap: 6, color: '#7fc4d8' }, materials: { name: 'Materials', cap: 10, color: '#b98f5c' }, chemicals: { name: 'Solvent', cap: 6, color: '#a6c95a' },
 };
-export const AMMO = { slugs: { name: 'Coil slugs', cap: 40 }, bolts: { name: 'Tether bolts', cap: 14 }, scatter: { name: 'Scatter cups', cap: 18 } };
+export const AMMO = { slugs: { name: 'Pistol rounds', cap: 24 }, bolts: { name: 'Rifle rounds', cap: 10 }, scatter: { name: 'Shells', cap: 12 } };
 
 // Upgrades marked `con` carry a real downside, so stacking everything is not automatically right.
 const U = (id, name, desc, cost, m, con) => ({ id, name, desc, cost, m, con });
 export const EQUIP = {
-  popper: { name: 'Popper', slot: 'hip', kind: 'gun', role: 'Compact coil sidearm', dmg: 24, rate: 3.2, mag: 9, reload: 1.4, spread: .022, range: 40, noise: 20, ammo: 'slugs', color: 0x8a8f86,
+  popper: { name: 'Popper', slot: 'hip', kind: 'gun', role: 'Compact sidearm', dmg: 28, rate: 3.6, mag: 9, reload: 1.4, spread: .005, range: 40, noise: 20, ammo: 'slugs', color: 0x8a8f86,
     ups: [U('mag', 'Long stack', '+5 capacity, slower reload', 20, { mag: 5, reload: 1.2 }, 'Reload 20% slower'), U('hush', 'Felt collar', 'Half the noise, less punch', 25, { noise: .5, dmg: .85 }, '-15% damage'), U('hot', 'Hot coil', '+35% damage, louder', 35, { dmg: 1.35, noise: 1.35 }, 'Louder'), U('grip', 'Cork grip', 'Steadier shots', 15, { spread: .5 })] },
-  ratchet: { name: 'Ratchet', slot: 'hip', kind: 'gun', role: 'Rapid, wild sidearm', dmg: 13, rate: 8, mag: 18, reload: 1.8, spread: .05, range: 28, noise: 22, auto: true, ammo: 'slugs', color: 0x9c7b4d, unlock: 'eq_ratchet',
+  ratchet: { name: 'Ratchet', slot: 'hip', kind: 'gun', role: 'Rapid, wild sidearm', dmg: 13, rate: 8, mag: 18, reload: 1.8, spread: .028, range: 28, noise: 22, auto: true, ammo: 'slugs', color: 0x9c7b4d, unlock: 'eq_ratchet',
     ups: [U('drum', 'Biscuit tin', '+14 capacity, more spread', 25, { mag: 14, spread: 1.25 }, 'Wider spread'), U('gov', 'Governor', 'Tighter but slower', 20, { spread: .5, rate: .75 }, 'Slower fire'), U('stag', 'Stagger springs', 'Hits stagger more often', 35, { stun: .12 })] },
-  longwire: { name: 'Longwire', slot: 'back', kind: 'gun', role: 'Precision bolt caster', dmg: 95, rate: .9, mag: 4, reload: 2.2, spread: .003, range: 90, noise: 12, scope: true, ammo: 'bolts', color: 0x5e6f62,
+  longwire: { name: 'Longwire', slot: 'back', kind: 'gun', role: 'Bolt-action rifle', dmg: 105, rate: .8, mag: 4, reload: 2.2, spread: .001, range: 90, noise: 12, scope: true, ammo: 'bolts', color: 0x5e6f62,
     ups: [U('pin', 'Pinning barbs', 'Targets are held 2s', 30, { pin: 2 }), U('rack', 'Bolt rack', '+3 capacity, heavier draw', 25, { mag: 3, rate: .8 }, 'Slower cycling'), U('rec', 'Bolt recovery', '35% chance to get a bolt back', 35, { recover: .35 })] },
-  scatterbox: { name: 'Scatterbox', slot: 'back', kind: 'gun', role: 'Close-range crowd breaker', dmg: 15, pellets: 8, rate: 1.2, mag: 4, reload: 2.4, spread: .085, range: 16, noise: 32, stun: .35, ammo: 'scatter', color: 0x7d4c34,
+  scatterbox: { name: 'Scatterbox', slot: 'back', kind: 'gun', role: 'Pump-action, close range', dmg: 15, pellets: 8, rate: 1.2, mag: 4, reload: 2.4, spread: .06, range: 16, noise: 32, stun: .35, ammo: 'scatter', color: 0x7d4c34,
     ups: [U('choke', 'Fluted throat', 'Tighter, longer reach, less stagger', 25, { spread: .6, range: 1.5, stun2: .5 }, 'Less stagger'), U('tube', 'Twin tube', '+3 capacity, slower reload', 30, { mag: 3, reload: 1.3 }, 'Slower reload'), U('blast', 'Wide bell', '+30% damage, much louder', 35, { dmg: 1.3, noise: 1.4 }, 'Much louder')] },
   bulwark: { name: 'Bulwark', slot: 'back', kind: 'shield', role: 'Defensive road-sign shield', block: .85, bash: 18, color: 0xb58a2d, unlock: 'eq_bulwark',
     ups: [U('pad', 'Padding', 'Blocks almost everything, heavier', 25, { block: .97, speed: .9 }, '-10% speed while held'), U('spike', 'Studs', 'Bash hits much harder', 25, { bash: 2 }), U('hum', 'Capacitor rim', 'Blocked melee stuns the attacker', 40, { stunBlock: 1 })] },
-  prybar: { name: 'Prybar', slot: 'melee', kind: 'melee', role: 'Reliable bar, opens locks quietly', dmg: 34, reach: 1.1, stam: 12, stun: .25, color: 0x5f6b70,
+  prybar: { name: 'Prybar', slot: 'melee', kind: 'melee', role: 'Reliable bar. Pries locked doors, loudly', dmg: 34, reach: 1.1, stam: 12, stun: .25, kb: 1.7, color: 0x5f6b70,
     ups: [U('wrap', 'Cloth wrap', 'Silent, slightly softer', 15, { noise: .3, dmg: .9 }, '-10% damage'), U('weight', 'Lead core', '+45% damage, tiring', 30, { dmg: 1.45, stam: 1.5 }, 'Costs more stamina')] },
-  shears: { name: 'Orchard Shears', slot: 'melee', kind: 'melee', role: 'Quick ambush blade', dmg: 24, reach: .9, stam: 7, ambush: 4, color: 0x6d8f6a,
+  shears: { name: 'Orchard Hatchet', slot: 'melee', kind: 'melee', role: 'Quick, deadly from behind', dmg: 30, reach: .85, kb: 1.1, stam: 7, ambush: 4, color: 0x6d8f6a,
     ups: [U('hone', 'Honed', '+30% damage', 25, { dmg: 1.3 }), U('barb', 'Barbed', 'Ambushes refund stamina', 20, { ambushStam: 30 })] },
 };
+EQUIP.bat = { name: 'Fence-post Bat', slot: 'melee', kind: 'melee', role: 'Long reach, knocks them back', dmg: 27, reach: 1.25, stam: 13, stun: .5, kb: 3, color: 0x8a6a4a, ups: [U('nails', 'Studded', '+35% damage, louder', 25, { dmg: 1.35, noise: 1.5 }, 'Louder'), U('tape', 'Taped grip', 'Less tiring', 15, { stam: .7 })] };
 export const BASE_EQUIP = ['popper', 'longwire', 'scatterbox', 'prybar', 'shears'];
 
 // Consumables held from the belt. `throw` items use the physical throw; `deploy` items are placed.
@@ -36,7 +37,7 @@ export const RECIPES = [
   { id: 'bandage', out: 'bandage', cost: { fabric: 2, medical: 1 } }, { id: 'tonic', out: 'tonic', cost: { medical: 2, chemicals: 2 }, need: 'tonic' },
   { id: 'chirper', out: 'chirper', cost: { electronics: 1, scrap: 1 } }, { id: 'flash', out: 'flash', cost: { chemicals: 1, materials: 1 } }, { id: 'ember', out: 'ember', cost: { chemicals: 2, fabric: 1 } },
   { id: 'snare', out: 'snare', cost: { scrap: 2, materials: 1 } }, { id: 'beacon', out: 'beacon', cost: { electronics: 2, medical: 1 }, need: 'beacon' },
-  { id: 'slugs', ammo: 'slugs', n: 8, cost: { scrap: 2, chemicals: 1 } }, { id: 'bolts', ammo: 'bolts', n: 3, cost: { materials: 2, scrap: 1 } }, { id: 'scatter', ammo: 'scatter', n: 4, cost: { scrap: 2, materials: 1 } },
+  { id: 'slugs', ammo: 'slugs', n: 4, cost: { scrap: 2, chemicals: 1 } }, { id: 'bolts', ammo: 'bolts', n: 2, cost: { materials: 2, scrap: 1 } }, { id: 'scatter', ammo: 'scatter', n: 2, cost: { scrap: 2, materials: 1 } },
 ];
 // Loose objects to pick up and throw. Each has its own sound profile: radius heard and pitch used by audio.
 export const THROWABLES = {
@@ -44,10 +45,11 @@ export const THROWABLES = {
   can: { name: 'Tin can', loud: 19, tone: 'metal', stun: .1, dmg: 2 }, pipe: { name: 'Pipe length', loud: 22, tone: 'metal', stun: 1.2, dmg: 16 }, jar: { name: 'Paint tin', loud: 17, tone: 'metal', stun: .8, dmg: 9 },
 };
 export const LOOT = {
-  drawer: [['fabric', 3], ['electronics', 2], ['medical', 1], ['slugs', 2], ['doc', 1], ['materials', 2], ['nothing', 3]], cabinet: [['fabric', 3], ['medical', 2], ['chemicals', 2], ['scatter', 1], ['materials', 2], ['nothing', 2]],
+  ammo: [['slugs', 4], ['bolts', 2], ['scatter', 3], ['scrap', 1]], fridge: [['chemicals', 2], ['medical', 1], ['fabric', 1], ['nothing', 3]], kitchen: [['chemicals', 3], ['fabric', 2], ['scrap', 2], ['materials', 1], ['nothing', 2]],
+  drawer: [['fabric', 3], ['electronics', 2], ['medical', 1], ['slugs', 1.4], ['doc', 1], ['materials', 2], ['nothing', 3]], cabinet: [['fabric', 3], ['medical', 2], ['chemicals', 2], ['scatter', 1], ['materials', 2], ['nothing', 2]],
   shelf: [['materials', 3], ['chemicals', 2], ['scrap', 3], ['parts', 1], ['nothing', 2]], medical: [['medical', 5], ['chemicals', 2], ['bandage', 1], ['insight', 1]], tools: [['scrap', 4], ['parts', 3], ['electronics', 2], ['bolts', 1]],
   crate: [['materials', 3], ['scrap', 3], ['slugs', 2], ['bolts', 1], ['parts', 1], ['scatter', 1]], trunk: [['scrap', 2], ['fabric', 2], ['scatter', 1], ['bolts', 1], ['materials', 2], ['nothing', 2]],
-  loose: [['fabric', 3], ['scrap', 3], ['medical', 2], ['electronics', 2], ['materials', 3], ['chemicals', 2], ['slugs', 2], ['parts', 1], ['bolts', 1], ['scatter', 1], ['insight', .6]],
+  loose: [['fabric', 3], ['scrap', 3], ['medical', 2], ['electronics', 2], ['materials', 3], ['chemicals', 2], ['slugs', 1], ['parts', 1], ['bolts', .4], ['scatter', .5], ['insight', .6]],
 };
 export const DOCS = [
   ['Note on a fridge', 'Gone to the school with Pim. The walls here are sweating green again. Soup is yours if you boil it twice.'], ['Tollman ledger', 'Bridge, north side. Took: nine tins, one clock, a promise. The promise was worth the most.'],

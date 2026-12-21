@@ -1,0 +1,4 @@
+// Developer tool: lists every named part in props.glb with its size and position.
+import { NodeIO, getBounds } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+const d = await new NodeIO().registerExtensions(ALL_EXTENSIONS).read('assets/world/props.glb'), f = (a) => a.map((v) => +v.toFixed(2)).join(',');
+for (const n of d.getRoot().listScenes()[0].listChildren()) { const b = getBounds(n); console.log(`${n.getName()} [${f(b.min)}]..[${f(b.max)}]`); const k = n.listChildren(); const walk = (q, p) => { for (const c of q) { const cb = c.getMesh() || c.listChildren().length ? getBounds(c) : null; if (cb && (k.length > 1 || p)) console.log(`   ${p}${c.getName()} t=${f(c.getWorldTranslation())} [${f(cb.min)}]..[${f(cb.max)}] ${c.getMesh() ? c.getMesh().listPrimitives().reduce((s, x) => s + x.getIndices().getCount() / 3, 0) : ''}`); walk(c.listChildren(), p + '> '); } }; walk(k, ''); }

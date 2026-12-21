@@ -1,16 +1,16 @@
 // Enemies, factions, encounter types, modifiers, gambits, bosses and challenge tracks.
 export const NPCS = {
   // --- The bloom: infected colonised by a copper-green lichen ("verdigris") ---
-  sprinter: { name: 'Sprinter', fac: 'bloom', hp: 55, speed: 4.5, walk: 1.0, dmg: 13, reach: 1.3, windup: .38, cd: 1.1, sight: 18, fov: 120, hear: 1, cost: 1, r: .3, h: 1.7 },
-  prowler: { name: 'Prowler', fac: 'bloom', hp: 75, speed: 3.9, walk: 1.5, dmg: 22, reach: 1.4, windup: .3, cd: 1.6, sight: 22, fov: 160, hear: 1.3, cost: 2, r: .3, h: 1.3, stalk: true },
-  echoer: { name: 'Echoer', fac: 'bloom', hp: 130, speed: 3.1, walk: .9, dmg: 34, reach: 1.45, windup: .5, cd: 1.5, sight: 2, fov: 360, hear: 2.2, cost: 3, r: .34, h: 1.85, chime: true },
+  sprinter: { name: 'Sprinter', fac: 'bloom', hp: 55, speed: 4.5, walk: 1.0, dmg: 13, reach: 1.3, windup: .52, cd: 1.5, sight: 18, fov: 120, hear: 1, cost: 1, r: .3, h: 1.7 },
+  prowler: { name: 'Prowler', fac: 'bloom', hp: 75, speed: 3.9, walk: 1.5, dmg: 22, reach: 1.4, windup: .45, cd: 1.9, sight: 22, fov: 160, hear: 1.3, cost: 2, r: .3, h: 1.3, stalk: true },
+  echoer: { name: 'Echoer', fac: 'bloom', hp: 130, speed: 3.1, walk: .9, dmg: 34, reach: 1.45, windup: .65, cd: 1.8, sight: 2, fov: 360, hear: 2.2, cost: 3, r: .34, h: 1.85, chime: true },
   sporeback: { name: 'Sporeback', fac: 'bloom', hp: 300, speed: 2.2, walk: .8, dmg: 36, reach: 1.8, windup: .75, cd: 2.2, sight: 15, fov: 110, hear: .9, cost: 5, r: .5, h: 2.05, heavy: true, cloud: 5 },
   howler: { name: 'Howler', fac: 'bloom', hp: 80, speed: 3.2, walk: 1.1, dmg: 8, reach: 1.2, windup: .5, cd: 2, sight: 24, fov: 200, hear: 1.6, cost: 3, r: .28, h: 1.95, howl: true, special: true },
   burster: { name: 'Burster', fac: 'bloom', hp: 45, speed: 3.8, walk: .8, dmg: 30, reach: 1.3, windup: .7, cd: 9, sight: 16, fov: 120, hear: 1, cost: 2, r: .4, h: 1.6, burst: true, special: true },
   // --- Hostile survivors ---
   toll_guard: { name: 'Tollman guard', fac: 'tollmen', hp: 120, speed: 2.7, walk: 1.2, dmg: 11, reach: 1.5, sight: 26, fov: 110, hear: .8, cost: 3, r: .34, h: 1.85, gun: { dmg: 9, rate: 4, burst: 4, acc: .05, range: 22, pause: 2 }, armor: .8 },
   toll_brute: { name: 'Tollman breaker', fac: 'tollmen', hp: 190, speed: 3.0, walk: 1.2, dmg: 30, reach: 1.7, windup: .6, cd: 1.7, sight: 22, fov: 110, hear: .8, cost: 4, r: .4, h: 1.95, shieldFront: .35 },
-  candler: { name: 'Candler', fac: 'candlers', hp: 70, speed: 4.1, walk: 1.5, dmg: 18, reach: 1.4, windup: .32, cd: 1.1, sight: 22, fov: 130, hear: 1.2, cost: 2, r: .3, h: 1.75, dodge: true },
+  candler: { name: 'Candler', fac: 'candlers', hp: 70, speed: 4.1, walk: 1.5, dmg: 18, reach: 1.4, windup: .5, cd: 1.5, sight: 22, fov: 130, hear: 1.2, cost: 2, r: .3, h: 1.75, dodge: true },
   candler_wick: { name: 'Wick-thrower', fac: 'candlers', hp: 65, speed: 3.4, walk: 1.3, dmg: 10, reach: 1.3, windup: .4, cd: 1.4, sight: 24, fov: 120, hear: 1.1, cost: 3, r: .3, h: 1.75, lob: { range: 14, cd: 6 } },
   ledger_rifle: { name: 'Ledger auditor', fac: 'ledger', hp: 85, speed: 3.2, walk: 1.3, dmg: 10, reach: 1.4, sight: 34, fov: 100, hear: 1, cost: 3, r: .3, h: 1.8, gun: { dmg: 22, rate: 1.1, burst: 1, acc: .018, range: 40, pause: 1.5 } },
   ledger_clerk: { name: 'Ledger clerk', fac: 'ledger', hp: 80, speed: 3.4, walk: 1.4, dmg: 12, reach: 1.4, sight: 26, fov: 115, hear: 1, cost: 2, r: .3, h: 1.75, gun: { dmg: 8, rate: 3, burst: 3, acc: .04, range: 24, pause: 1.6 } },
