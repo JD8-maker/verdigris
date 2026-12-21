@@ -1,0 +1,3 @@
+Models and textures in this folder come from Poly Haven (https://polyhaven.com) and are CC0 1.0 (public domain).
+https://creativecommons.org/publicdomain/zero/1.0/
+They were reduced in size for headsets with tools/build-assets.mjs.

@@ -136,7 +136,7 @@ const BUILD = {
     // treehouse lookout: climb the ladder
     m.fill(1, 41, 30, 42, 31, M.wood, 0); m.walls(1, 41, 30, 42, 31, W.LOW); m.setEdge(1, 41, 31, 1, W.NONE); m.prop('pillar', 0, 42, 30, -1, { force: true }); m.prop('ladder', 0, 41, 32, 3, { force: true }); m.prop('crate', 1, 42, 30, -1, { force: true });
     lamp(m, 0, 19, 20, 0xffb066, 1.3, 11); lamp(m, 0, 25, 33, 0xffb066, 1.1, 10, true); lamp(m, 0, 33, 25, 0xffb066, 1, 9);
-    m.spawn = { x: 22, z: 3, l: 0, yaw: Math.PI }; m.extract = { x: 22, z: 42, l: 0 }; m.starts = [[22, 3], [2, 22], [42, 22], [22, 42]];
+    m.spawn = { x: 22, z: 3, l: 0, yaw: 0 }; m.extract = { x: 22, z: 42, l: 0 }; m.starts = [[22, 3], [2, 22], [42, 22], [22, 42]];
     m.zones.push({ name: 'Crossroads', l: 0, x: 22, z: 22 }, { name: 'Back alley', l: 0, x: 27, z: 10 }, { name: 'Play yard', l: 0, x: 39, z: 30 });
     m.sky = { top: 0x5f6f78, bot: 0xb9a988, sun: 0xffd2a0, int: 1.1, fog: 0x9c9a88, near: 18, far: 70 }; return m;
   },
@@ -169,7 +169,7 @@ const BUILD = {
     for (const L of [0, 1]) for (const x of [7, 20, 33]) { lamp(m, L, x, 9, 0xdfeaff, .8, 8, x === 20); if (x === 20) lamp(m, L, x, 17, 0xdfeaff, .7, 8, true); }
     lamp(m, 0, 11, 28, 0xffc27a, 1.1, 12); lamp(m, 0, 28, 28, 0xdfeaff, 1, 11, true);
     scatter(m, 0, r, ['tree', 'bush', 'bush', 'rock'], 45, 1, 1, 41, 39, [M.grass]); m.zones.push({ name: 'Gymnasium', l: 0, x: 11, z: 27, indoor: true }, { name: 'Cafeteria', l: 0, x: 27, z: 28, indoor: true }, { name: 'Courtyard', l: 0, x: 20, z: 14 });
-    m.spawn = { x: 12, z: 37, l: 0, yaw: 0 }; m.extract = { x: 40, z: 10, l: 0 }; m.starts = [[12, 37], [40, 10], [2, 9], [28, 37]];
+    m.spawn = { x: 12, z: 37, l: 0, yaw: Math.PI }; m.extract = { x: 40, z: 10, l: 0 }; m.starts = [[12, 37], [40, 10], [2, 9], [28, 37]];
     m.sky = { top: 0x46525f, bot: 0x8c97a0, sun: 0xcdd9e6, int: .85, fog: 0x7d868c, near: 14, far: 60 }; return m;
   },
   industrial() {
@@ -184,7 +184,7 @@ const BUILD = {
     scatter(m, 0, r, ['barrel', 'pallet', 'crate', 'rubble', 'bush'], 38);
     fence(m, 0, 36, 2, 36, 12, [4, 8]); lamp(m, 0, 24, 20, 0xffb066, 1.4, 12); lamp(m, 0, 40, 16, 0xffb066, 1.1, 10, true); lamp(m, 0, 8, 21, 0xcfe4ff, 1, 10);
     m.zones.push({ name: 'Loading road', l: 0, x: 24, z: 20 }, { name: 'Container yard', l: 0, x: 40, z: 9 }, { name: 'Tank farm', l: 0, x: 22, z: 34 });
-    m.spawn = { x: 2, z: 20, l: 0, yaw: -Math.PI / 2 }; m.extract = { x: 46, z: 20, l: 0 }; m.starts = [[2, 20], [46, 20], [24, 38], [44, 3]];
+    m.spawn = { x: 2, z: 20, l: 0, yaw: Math.PI / 2 }; m.extract = { x: 46, z: 20, l: 0 }; m.starts = [[2, 20], [46, 20], [24, 38], [44, 3]];
     m.sky = { top: 0x53473e, bot: 0xb0835a, sun: 0xffae6a, int: 1, fog: 0x8f7358, near: 16, far: 66 }; return m;
   },
   forest() {
@@ -202,7 +202,7 @@ const BUILD = {
     m.prop('tank', G, 35, 17); m.prop('generator', G, 16, 22); m.prop('pump', G, 16, 18); car(m, G, 44, 24, 1); scatter(m, G, r, ['tree', 'tree', 'tree', 'tree', 'bush', 'bush', 'log', 'rock'], 210, 1, 1, 45, 45, [M.grass]);
     lamp(m, G, 17, 28, 0xbfe8dc, 1.1, 10); lamp(m, G, 35, 21, 0xffc27a, 1.1, 10, true); lamp(m, G, 11, 11, 0xffc27a, .8, 7);
     m.zones.push({ name: 'Fire-watch', l: G, x: 11, z: 30 }, { name: 'Trail fork', l: G, x: 12, z: 34 }, { name: 'North trail', l: G, x: 42, z: 8 });
-    m.spawn = { x: 4, z: 44, l: G, yaw: -.6 }; m.extract = { x: 43, z: 7, l: G }; m.starts = [[4, 44], [43, 7], [42, 43], [4, 4]];
+    m.spawn = { x: 4, z: 44, l: G, yaw: Math.PI - .6 }; m.extract = { x: 43, z: 7, l: G }; m.starts = [[4, 44], [43, 7], [42, 43], [4, 4]];
     m.sky = { top: 0x2f4a48, bot: 0x8fa894, sun: 0xd8eacb, int: .8, fog: 0x6f8678, near: 8, far: 46 }; return m;
   },
   infested() {
@@ -211,7 +211,7 @@ const BUILD = {
     for (let l = 0; l < 3; l++) for (let k = 0, t = 0; k < 9 && t < 80; t++) { const x = r.int(7, 26), z = r.int(6, 22); if (m.prop(r.pick(['growth', 'rubble', 'tumor']), l, x, z)) k++; }
     scatter(m, 0, r, ['bush', 'rubble', 'tree', 'growth'], 34); car(m, 0, 30, 20, 1); lamp(m, 0, 29, 14, 0x69d8b4, 1, 8);
     m.zones.push({ name: 'Front steps', l: 0, x: 29, z: 14 }); m.hazardous = true;
-    m.spawn = { x: 30, z: 26, l: 0, yaw: .6 }; m.extract = { x: 2, z: 3, l: 0 }; m.starts = [[30, 26], [2, 3], [30, 3], [2, 26]];
+    m.spawn = { x: 30, z: 26, l: 0, yaw: Math.PI + .6 }; m.extract = { x: 2, z: 3, l: 0 }; m.starts = [[30, 26], [2, 3], [30, 3], [2, 26]];
     m.sky = { top: 0x0d1b1c, bot: 0x24403a, sun: 0x8fd0c0, int: .3, fog: 0x122321, near: 4, far: 30 }; return m;
   },
   hideout() {
@@ -220,7 +220,11 @@ const BUILD = {
     const f = { force: true }; m.prop('board', 0, 6, 1, 3, f); m.prop('workbench', 0, 1, 4, 2, f); m.prop('upgrader', 0, 1, 7, 2, f); m.prop('couch', 0, 9, 7, -1, { rot: 0, ...f }); m.prop('bench', 0, 4, 10, 1, f);
     for (const x of [11, 12]) m.prop('locker', 0, x, 10, 1, { ...f, noloot: true }); m.prop('shelf', 0, 1, 10, 1, { ...f, noloot: true }); m.prop('barrel', 0, 13, 1, -1, f); m.prop('crate', 0, 12, 1, -1, { ...f, noloot: true }); m.prop('lamp', 0, 10, 10, 1, f);
     lamp(m, 0, 6, 3, 0xffb066, 1.5, 8); lamp(m, 0, 2, 6, 0xffa050, 1.4, 7); lamp(m, 0, 11, 6, 0xffc890, 1.4, 8); lamp(m, 0, 7, 9, 0xff9a50, .9, 6);
-    m.spawn = { x: 6, z: 7, l: 0, yaw: 0 }; m.sky = { top: 0x1c262b, bot: 0x3d4a46, sun: 0xffc890, int: .35, fog: 0x1a2022, near: 12, far: 40 }; return m;
+    // people live here: bunks along the east wall, a table with supper on it, a corner to read in, what they carried in
+    const q = { ...f, noloot: true }; for (const z of [3, 5]) m.prop('cot', 0, 13, z, 0, q); m.prop('suitcase', 0, 13, 8, 0, q); m.prop('boxes', 0, 12, 4, -1, q); m.prop('bookcase', 0, 8, 10, 1, q); m.prop('sofa', 0, 7, 10, 1, q); m.prop('table', 0, 10, 4, -1, q); m.prop('chair', 0, 9, 4, -1, { rot: 1, ...q }); m.prop('chair', 0, 11, 4, -1, { rot: 3, ...q }); m.prop('cabinet', 0, 9, 1, 3, q); m.prop('stove', 0, 10, 1, 3, q); m.prop('nightstand', 0, 13, 6, 0, q); m.prop('planter', 0, 3, 1, 3, q); m.prop('toolbox', 0, 1, 2, 2, q);
+    const dc = (id, x, z, o) => deco(m, id, 0, x * C, z * C, o); for (const [id, x, z, r] of [['rug', 7, 7.6, 0], ['rug', 12.6, 4.6, 1.57], ['pillow', 13.2, 3.3, 1], ['pillow', 13.3, 5.4, 2], ['paper', 5.2, 2.2, 0], ['paper', 8.1, 2.4, 1], ['bottle', 12.2, 7.4, 0], ['box', 2.4, 10.3, .5], ['tyre', 13.2, 9.6, 0], ['bike', 12.6, 8.9, 1.2], ['cans', 9.6, 2.2, .4]]) dc(id, x, z, { r });
+    for (const [id, x, y, tilt] of [['picture', 4.2, 1.5, .05], ['picture', 8.6, 1.55, -.04], ['clock', 9.7, 2.1, 0]]) dc(id, x, 1.07, { y, tilt }); for (const [x, y] of [[6.2, 1.5], [9.3, 1.6]]) dc('picture', x, 10.93, { y, r: Math.PI, tilt: .03 });
+    m.spawn = { x: 6, z: 7, l: 0, yaw: Math.PI }; m.sky = { top: 0x1c262b, bot: 0x3d4a46, sun: 0xffc890, int: .35, fog: 0x1a2022, near: 12, far: 40 }; return m;
   },
   county() {
     const m = new GameMap('county', 88, 88, 2), r = new RNG('hollis-county'); m.fill(0, 0, 0, 87, 87, M.grass); for (const a of [28, 58]) { m.fill(0, a, 0, a + 3, 87, M.asphalt); m.fill(0, 0, a, 87, a + 3, M.asphalt); } outer(m, 0);

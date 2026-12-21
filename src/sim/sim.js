@@ -213,7 +213,9 @@ export class Sim {
   fire(p, o, d) {
     const id = p.held, e = id && EQUIP[id]; if (!e || e.kind !== 'gun' || p.down || p.dead || p.reloadT > 0 || p.inv.equip[e.slot] !== id) return false; const s = equipStats(id, p.inv.ups[id]);
     if (this.time < (p.cds.gun || 0)) return false; if ((p.inv.mags[id] || 0) <= 0) { this.emit('dry', { p: p.id }); p.cds.gun = this.time + .25; return false; }
-    if (hyp(o.x - p.x, o.z - p.z) > 1.6) { o = { x: p.hx, y: p.hy, z: p.hz }; } const L = hyp(d.x, d.y, d.z) || 1; d = { x: d.x / L, y: d.y / L, z: d.z / L };
+    if (hyp(o.x - p.x, o.z - p.z) > 1.6) { o = { x: p.hx, y: p.hy, z: p.hz }; } else { // a barrel poked through a wall hits the wall, not the room behind it
+      const bx = o.x - p.hx, by = o.y - p.hy, bz = o.z - p.hz, bl = hyp(bx, by, bz); if (bl > .05 && this.map.ray(p.hx, p.hy, p.hz, bx / bl, by / bl, bz / bl, bl, 'shot').hit) o = { x: p.hx, y: p.hy, z: p.hz }; }
+    const L = hyp(d.x, d.y, d.z) || 1; d = { x: d.x / L, y: d.y / L, z: d.z / L };
     p.inv.mags[id]--; p.cds.gun = this.time + 1 / s.rate; p.st.shots++; const ends = []; const spread = s.spread * p.stats.steady * (p.spd > 3 ? 2.2 : p.spd > .8 ? 1.4 : 1) * (p.crouch ? .75 : 1); const tally = new Map();
     for (let i = 0; i < (s.pellets || 1); i++) {
       const v = { x: d.x + this.rng.range(-1, 1) * spread, y: d.y + this.rng.range(-1, 1) * spread, z: d.z + this.rng.range(-1, 1) * spread }, w = this.map.ray(o.x, o.y, o.z, v.x, v.y, v.z, s.range, 'shot'), a = this.rayActors(o.x, o.y, o.z, v.x, v.y, v.z, w.t, p); const t = a ? a.t : w.t;

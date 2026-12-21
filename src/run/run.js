@@ -103,7 +103,7 @@ export function buyUpgrade(run, P, eq, uid) {
   const owned = run.inv.ups[eq] ||= []; if (owned.includes(uid) || !EQUIP[eq].ups.some((q) => q.id === uid)) return false; const free = run.freeUp > 0, c = upgradeCost(run, P, eq, uid); if (!free && run.parts < c) return false;
   if (free) run.freeUp--; else run.parts -= c; owned.push(uid); P.stats.upgrades++; if (EQUIP[eq].mag) run.inv.mags[eq] = Math.min(run.inv.mags[eq] || 0, 999); return true;
 }
-export const EQUIP_PRICE = { popper: 15, ratchet: 30, longwire: 35, scatterbox: 35, bulwark: 30, prybar: 10, shears: 15 };
+export const EQUIP_PRICE = { popper: 15, ratchet: 30, longwire: 35, scatterbox: 35, bulwark: 30, prybar: 10, bat: 12, shears: 15 };
 export function buyEquip(run, P, eq) {
   if (!availableEquip(P).includes(eq)) return false; const slot = EQUIP[eq].slot; if (run.inv.equip[slot] === eq) return false; const c = EQUIP_PRICE[eq]; if (run.parts < c) return false;
   run.parts -= c; run.inv.equip[slot] = eq; if (EQUIP[eq].mag) run.inv.mags[eq] = Math.ceil(EQUIP[eq].mag / 2); run.inv.ups[eq] ||= []; return true;
